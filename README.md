@@ -1,5 +1,23 @@
 # Agenda de Reuniões
 
+<p align="center">
+<img src="https://img.shields.io/badge/cypress--axe-17202C?style=for-the-badge&logo=cypress&logoColor=white" alt="cypress-axe">
+<img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
+<img src="https://img.shields.io/badge/dotenv-ECD53F?style=for-the-badge&logo=dotenv&logoColor=black" alt="dotenv">
+<img src="https://img.shields.io/badge/ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white" alt="ESLint">
+<img src="https://img.shields.io/badge/lucide--react-F56565?style=for-the-badge&logo=lucide&logoColor=white" alt="lucide-react">
+<img src="https://img.shields.io/badge/Neon-00E599?style=for-the-badge&logo=neon&logoColor=black" alt="Neon">
+<img src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js">
+<img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js">
+<img src="https://img.shields.io/badge/Prisma-2D3748?style=for-the-badge&logo=prisma&logoColor=white" alt="Prisma">
+<img src="https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React">
+<img src="https://img.shields.io/badge/react--focus--lock-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="react-focus-lock">
+<img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel">
+<img src="https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest">
+</p>
+
 Aplicação web da Prefeitura de Boituva para reservar as salas de reunião.
 Substitui o controle em papel: a pessoa consulta a semana, escolhe sala e
 horário, e cancela a própria reserva com a senha que definiu ao agendar.
@@ -22,15 +40,9 @@ horário, e cancela a própria reserva com a senha que definiu ao agendar.
 - **Fuso:** as regras de data e horário usam `America/Sao_Paulo` fixo, em
   `src/lib/fuso.ts`. Não reintroduza getters locais de `new Date()` nelas.
 
-## Stack
+## Como o pedido circula
 
-| Componente     | Tecnologia                     |
-| -------------- | ------------------------------ |
-| Frontend       | Next.js (App Router)           |
-| Backend        | Next.js (rotas de API)         |
-| Linguagem      | TypeScript                     |
-| Estilização    | Tailwind CSS                   |
-| Banco de dados | PostgreSQL (Neon) via Prisma 8 |
+
 
 ## Rodar localmente
 
