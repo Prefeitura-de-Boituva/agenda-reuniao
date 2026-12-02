@@ -8,23 +8,25 @@ import { cn } from "@/lib/utils";
 /**
  * DateSelector – permite navegar entre dias e escolher uma data via input
  *
- * • `selectedDate` – string ISO (YYYY-MM-DD) controlada pelo pai
+ * • `selectedDate` – string ISO (YYYY-MM-DD) controlada pelo pai; "" até o mount
+ * • `todayISO` – hoje no fuso da agenda, calculado no navegador pelo pai; "" até o mount
  * • `onDateChange` – callback para atualizar a data
  * • Visualmente desabilita datas anteriores a hoje (input `min` + botão anterior desabilitado)
  */
 export const DateSelector: React.FC<{
   selectedDate: string;
+  todayISO: string;
   onDateChange: (date: string) => void;
   className?: string;
-}> = ({ selectedDate, onDateChange, className }) => {
-  const todayISO = toISODate(new Date());
-
+}> = ({ selectedDate, todayISO, onDateChange, className }) => {
   // Handlers for navigation buttons
   const goPrev = () => {
+    if (!selectedDate) return;
     const prev = shiftDate(parseDate(selectedDate), -1);
     onDateChange(toISODate(prev));
   };
   const goNext = () => {
+    if (!selectedDate) return;
     const next = shiftDate(parseDate(selectedDate), 1);
     onDateChange(toISODate(next));
   };
@@ -32,12 +34,11 @@ export const DateSelector: React.FC<{
   // Handler for direct input change (guard against past dates)
   const onInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
-    if (value >= todayISO) {
-      onDateChange(value);
-    }
+    if (!todayISO || value < todayISO) return;
+    onDateChange(value);
   };
 
-  const isPrevDisabled = selectedDate <= todayISO; // cannot go before today
+  const isPrevDisabled = !selectedDate || !todayISO || selectedDate <= todayISO; // cannot go before today
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
@@ -62,7 +63,7 @@ export const DateSelector: React.FC<{
         id="date-selector-input"
         type="date"
         value={selectedDate}
-        min={todayISO}
+        min={todayISO || undefined}
         onChange={onInputChange}
         aria-label="Selecionar data da reunião"
         className={cn(
@@ -84,7 +85,7 @@ export const DateSelector: React.FC<{
       </button>
 
       <span className="text-body text-neutral-700">
-        {formatDate(parseDate(selectedDate))}
+        {selectedDate ? formatDate(parseDate(selectedDate)) : ""}
       </span>
     </div>
   );

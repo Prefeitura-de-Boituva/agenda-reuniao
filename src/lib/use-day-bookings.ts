@@ -28,12 +28,14 @@ export interface DayData {
  */
 export function useDayBookings(date: string): DayData {
   const [day, setDay] = useState<{
-    date: string;
+    date: string | null;
     bookingsByRoom: Record<string, Booking[]>;
     erro: boolean;
-  }>({ date, bookingsByRoom: {}, erro: false });
+  }>({ date: null, bookingsByRoom: {}, erro: false });
 
   useEffect(() => {
+    // "" é a sentinela de "dia ainda desconhecido" (pré-render antes do mount).
+    if (!date) return;
     let cancelled = false;
     Promise.all(
       ROOMS.map(async (room) => ({
