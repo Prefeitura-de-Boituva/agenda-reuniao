@@ -1,9 +1,25 @@
 describe("RN12 – bloqueio de agendamento em horário passado (UI)", () => {
+  // O botão já vem do HTML pré-renderizado, mas no primeiro `next dev` do rota
+  // o clique pode chegar antes de o React anexar os handlers e não abrir nada;
+  // repete até o diálogo existir, sem clicar de novo quando ele já está aberto.
+  function abrirModalAteHidratar() {
+    const tentar = (restantes: number) => {
+      cy.get("body").then(($b) => {
+        if ($b.find("[role='dialog']").length) return;
+        expect(restantes, "tentativas para abrir o modal").to.be.greaterThan(0);
+        cy.contains("Novo agendamento").click();
+        cy.wait(250);
+        tentar(restantes - 1);
+      });
+    };
+    tentar(6);
+  }
+
   it("a modal Novo Agendamento impede a submissão de horário já passado no dia atual", () => {
     cy.intercept("POST", "/api/agendamentos").as("createBooking");
 
     cy.visit("/grade");
-    cy.contains("Novo agendamento").click();
+    abrirModalAteHidratar();
     cy.get("[role='dialog']").should("be.visible");
 
     // Preenche os campos obrigatórios (Nome e Senha) para a validação nativa do

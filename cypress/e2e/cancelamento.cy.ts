@@ -22,8 +22,8 @@
  * como ser semeado daqui, então é coberto pelos testes unitários.
  */
 
-const SALA = "Sala Azul";
-const ROOM_ID = "sala-azul";
+const SALA = "Sala Verde";
+const ROOM_ID = "sala-verde";
 const DEPARTAMENTO =
   "Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças";
 const SENHA = "senha-de-teste";

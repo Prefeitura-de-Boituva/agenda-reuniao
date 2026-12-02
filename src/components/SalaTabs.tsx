@@ -1,20 +1,19 @@
 import React from "react";
 import { Tabs, TabItem } from "@/components/ui";
 import { ROOM_COLORS } from "@/lib/room-colors";
+import { ROOMS } from "@/lib/rooms";
 
-/** Mapeia o nome da sala (ex.: "Sala Azul") para o id usado nas cores. */
-const SALA_TO_ID: Record<string, string> = {
-  "Sala Azul": "sala-azul",
-  "Sala Verde": "sala-verde",
-  "Sala Amarela": "sala-amarela",
-};
+/** Mapeia o nome da sala (ex.: "Sala Verde") para o id usado nas cores. */
+const SALA_TO_ID: Record<string, string> = Object.fromEntries(
+  ROOMS.map((room) => [room.name, room.id])
+);
 
 
 /**
  * Props for SalaTabs component.
  */
 interface SalaTabsProps {
-/** Current selected sala (e.g., "Sala Azul"). */
+/** Current selected sala (e.g., "Sala Verde"). */
   selectedSala?: string;
   /** Callback when a sala is selected. */
   onSelect: (sala: string) => void;
@@ -23,20 +22,18 @@ interface SalaTabsProps {
 }
 
 /**
- * SalaTabs – wrapper around generic Tabs with three fixed rooms.
+ * SalaTabs – wrapper around generic Tabs with the UI-accessible rooms.
  * This component is fully controlled by its parent: the parent supplies
- * `selectedSala` (default "Sala Azul") and receives updates via `onSelect`.
- * The active tab underline/text color follows the room's design-system color.
+ * `selectedSala` (default first accessible room) and receives updates via
+ * `onSelect`. The active tab underline/text color follows the room's
+ * design-system color.
+ * Sala pausada fora de `ROOMS` (ver rooms.ts) fica automaticamente fora das abas.
  */
-export const SalaTabs: React.FC<SalaTabsProps> = ({ selectedSala = "Sala Azul", onSelect, className }) => {
-    const tabs: TabItem[] = [
-      { label: "Sala Azul", value: "Sala Azul" },
-      { label: "Sala Verde", value: "Sala Verde" },
-      { label: "Sala Amarela", value: "Sala Amarela" },
-    ];
+export const SalaTabs: React.FC<SalaTabsProps> = ({ selectedSala = ROOMS[0].name, onSelect, className }) => {
+    const tabs: TabItem[] = ROOMS.map((room) => ({ label: room.name, value: room.name }));
 
-  const colorId = SALA_TO_ID[selectedSala] ?? "sala-azul";
-  const color = ROOM_COLORS[colorId] ?? ROOM_COLORS["sala-azul"];
+  const colorId = SALA_TO_ID[selectedSala] ?? ROOMS[0].id;
+  const color = ROOM_COLORS[colorId] ?? ROOM_COLORS[ROOMS[0].id];
 
   return (
     <div className={className}>

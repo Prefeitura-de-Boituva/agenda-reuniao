@@ -55,28 +55,28 @@ function clicarAteUrl(contem: string, agir: () => void) {
 describe("Sala e semana da Grade refletidas na URL", () => {
   beforeEach(() => {
     cy.viewport(1280, 900);
-    cy.visit(`/grade?date=${data}&room=sala-azul`);
+    cy.visit(`/grade?date=${data}&room=sala-verde`);
     cy.get('[aria-label="Grade de horários da semana"]').should("be.visible");
   });
 
   it("escreve a sala clicada no ?room= sem perder a data", () => {
-    salaAtiva().should("contain.text", "Sala Azul");
+    salaAtiva().should("contain.text", "Sala Verde");
 
-    clicarAteUrl("room=sala-verde", () => cy.contains("button", "Sala Verde").click());
+    clicarAteUrl("room=sala-amarela", () => cy.contains("button", "Sala Amarela").click());
 
     cy.location("search").should("include", `date=${data}`);
-    salaAtiva().should("contain.text", "Sala Verde");
+    salaAtiva().should("contain.text", "Sala Amarela");
   });
 
   it("mantém a sala clicada depois do reload", () => {
-    clicarAteUrl("room=sala-verde", () => cy.contains("button", "Sala Verde").click());
+    clicarAteUrl("room=sala-amarela", () => cy.contains("button", "Sala Amarela").click());
 
     cy.reload();
     cy.get('[aria-label="Grade de horários da semana"]').should("be.visible");
 
-    // O bug: a sala da URL antiga vencia a escolha salva e volta para a Azul.
-    cy.location("search").should("include", "room=sala-verde");
-    salaAtiva().should("contain.text", "Sala Verde");
+    // O bug: a sala da URL antiga vencia a escolha salva e volta para a Verde.
+    cy.location("search").should("include", "room=sala-amarela");
+    salaAtiva().should("contain.text", "Sala Amarela");
   });
 
   it("desloca o ?date= ao trocar de semana e volta para hoje", () => {
@@ -85,7 +85,17 @@ describe("Sala e semana da Grade refletidas na URL", () => {
     );
 
     clicarAteUrl(`date=${hojeISO}`, () => cy.contains("button", "Hoje").click());
-    salaAtiva().should("contain.text", "Sala Azul");
+    salaAtiva().should("contain.text", "Sala Verde");
+  });
+
+  it("esconde a Sala Azul pausada e cai na primeira sala ativa", () => {
+    // Pausa temporária de UI (rooms.ts): a sala não aparece em lugar nenhum, e
+    // um ?room=sala-azul direto na URL não reabre acesso a ela.
+    cy.contains("button", "Sala Azul").should("not.exist");
+
+    cy.visit(`/grade?date=${data}&room=sala-azul`);
+    // O fallback é do estado da grade (a URL compartilhada fica como veio).
+    salaAtiva().should("contain.text", "Sala Verde");
   });
 });
 

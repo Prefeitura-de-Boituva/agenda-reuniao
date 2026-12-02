@@ -26,7 +26,7 @@ describe('Edição de agendamento — bloqueio de horário já passado no dia co
     id: 'b-fuso-1',
     nome: 'Reunião da madrugada',
     departamento: 'Secretaria Municipal Obras Públicas',
-    sala: 'Sala Azul',
+    sala: 'Sala Verde',
     data: hoje,
     horaInicio: '09:00',
     horaFim: '10:00',
@@ -44,9 +44,9 @@ describe('Edição de agendamento — bloqueio de horário já passado no dia co
       req.reply({ statusCode: 200, body: ehDaReserva ? [reserva] : [] });
     }).as('agendamentos');
 
-    cy.visit(`/grade?date=${hoje}&room=sala-azul`);
+    cy.visit(`/grade?date=${hoje}&room=sala-verde`);
     cy.wait('@agendamentos');
-    cy.contains('button', 'Sala Azul').should('exist');
+    cy.contains('button', 'Sala Verde').should('exist');
     cy.get('[aria-label="Editar agendamento"]').first().click();
     cy.get("[role='dialog']").should('be.visible');
   });
