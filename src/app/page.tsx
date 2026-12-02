@@ -7,7 +7,8 @@ import { BrandLogo } from "@/components/layout";
 import { applyRoomTint } from "@/lib/room-colors";
 import { ROOMS } from "@/lib/rooms";
 import { useDayBookings } from "@/lib/use-day-bookings";
-import { formatDate, parseDate, toISODate } from "@/lib/schedule";
+import { useHojeAgenda } from "@/lib/use-hoje";
+import { formatDate, parseDate } from "@/lib/schedule";
 import Link from "next/link";
 import Agenda from "@/components/Agenda";
 
@@ -33,7 +34,12 @@ function StatCard({ label, value, detail }: StatCardProps) {
 
 export default function Home() {
   const [selectedRoomId, setSelectedRoomId] = useState<string>(ROOMS[0].id);
-  const [selectedDate, setSelectedDate] = useState<string>(toISODate(new Date()));
+  // Escolha explícita do usuário; "" significa "ainda sem seleção".
+  const [escolha, setEscolha] = useState<string>("");
+  // Hoje vem só do navegador: a home é pré-renderizada no build, e semear com
+  // `new Date()` no render congelaria a data do build no HTML estático (#83).
+  const hoje = useHojeAgenda();
+  const selectedDate = escolha || hoje;
   const selectedSala = SALA_BY_ROOM_ID[selectedRoomId] ?? ROOMS[0].name;
 
   const { stats, bookingsByRoom, isReady, erro } = useDayBookings(selectedDate);
@@ -47,7 +53,9 @@ export default function Home() {
   // Sem resposta da API nenhum número é mostrado: os blocos ficam em traço em
   // vez de exibir zero, que seria indistinguível de um dia realmente livre.
   const semDados = !isReady || erro;
-  const loadingDetail = `Carregando dados de ${formatDate(parseDate(selectedDate))}...`;
+  const loadingDetail = selectedDate
+    ? `Carregando dados de ${formatDate(parseDate(selectedDate))}...`
+    : "Carregando dados do dia...";
   const erroDetail = "Não foi possível carregar os dados das salas.";
   const detailSemDados = erro ? erroDetail : loadingDetail;
 
@@ -96,11 +104,16 @@ export default function Home() {
       <div className="flex flex-wrap items-end gap-4">
         <DateSelector
           selectedDate={selectedDate}
-          onDateChange={setSelectedDate}
+          todayISO={hoje}
+          onDateChange={setEscolha}
           className="flex-1"
         />
         <Link
-          href={`/grade?date=${selectedDate}&room=${selectedRoomId}`}
+          href={
+            selectedDate
+              ? `/grade?date=${selectedDate}&room=${selectedRoomId}`
+              : "/grade"
+          }
           className={buttonClasses({ variant: "primary", size: "md" })}
         >
           Ver na Grade de Horários
