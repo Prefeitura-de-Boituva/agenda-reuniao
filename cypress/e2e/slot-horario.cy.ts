@@ -41,7 +41,7 @@ describe('Criação de agendamento — horário herdado do slot livre', () => {
   beforeEach(() => {
     cy.viewport(1280, 900);
     cy.clock(agora, ['Date']);
-    cy.visit(`/grade?date=${amanha}&room=sala-azul`);
+    cy.visit(`/grade?date=${amanha}&room=sala-verde`);
     cy.get('[aria-label="Grade de horários da semana"]').should('be.visible');
   });
 

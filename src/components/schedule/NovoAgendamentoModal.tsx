@@ -8,7 +8,7 @@ import {
   Input,
   Button,
 } from "@/components/ui";
-import { DEPARTAMENTOS, SALAS } from "@/lib/agendamentoOpcoes";
+import { DEPARTAMENTOS } from "@/lib/agendamentoOpcoes";
 import { fetchBookings } from "@/lib/bookings";
 import { ROOMS } from "@/lib/rooms";
 import { findBookingConflict, toISODate } from "@/lib/schedule";
@@ -75,7 +75,8 @@ export function NovoAgendamentoModal({
   // `toISODate` usa os getters locais; `toISOString()` (UTC) fazia o `min`
   // apontar para o dia seguinte entre 21h e 24h em fusos negativos como UTC-3.
   const today = toISODate(new Date());
-  const [sala, setSala] = useState(salaInicial ?? SALAS[0]);
+  // Sala pausada fora de ROOMS fica fora do select (ver salas pausadas em rooms.ts).
+  const [sala, setSala] = useState(salaInicial ?? ROOMS[0].name);
   const [data, setData] = useState(dataInicial ?? today);
   // Vindo de um slot livre da grade, o início precisa ser o horário clicado;
   // sem isso o usuário era obrigado a escolher o horário de novo.
@@ -191,9 +192,9 @@ export function NovoAgendamentoModal({
                 value={sala}
                 onChange={(e) => setSala(e.target.value)}
               >
-                {SALAS.map((op) => (
-                  <option key={op} value={op}>
-                    {op}
+                {ROOMS.map((op) => (
+                  <option key={op.name} value={op.name}>
+                    {op.name}
                   </option>
                 ))}
               </select>

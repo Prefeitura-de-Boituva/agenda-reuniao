@@ -12,7 +12,7 @@ import {
 import { useState, useEffect, useRef } from "react";
 import type { Booking } from "@/types/schedule";
 import { cancelarAgendamento, ApiError } from "@/lib/apiClient";
-import { ROOMS } from "@/lib/rooms";
+import { ROOMS_TODAS } from "@/lib/rooms";
 import { formatDate, parseDate } from "@/lib/schedule";
 
 interface CancelarAgendamentoModalProps {
@@ -30,7 +30,7 @@ export function CancelarAgendamentoModal({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const roomName = ROOMS.find((r) => r.id === booking.roomId)?.name ?? booking.roomId;
+  const roomName = ROOMS_TODAS.find((r) => r.id === booking.roomId)?.name ?? booking.roomId;
 
   useEffect(() => {
     if (booking) {

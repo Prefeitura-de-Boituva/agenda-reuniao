@@ -5,7 +5,7 @@ const agendamentoFazenda = {
   id: "abc-123",
   nome: "João",
   departamento: "Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças",
-  sala: "Sala Azul",
+  sala: "Sala Verde",
   data: "2026-09-20",
   horaInicio: "10:30",
   horaFim: "11:30",
@@ -16,7 +16,7 @@ const agendamentoJuridico = {
   id: "def-456",
   nome: "Maria",
   departamento: "Secretaria Municipal de Assuntos Jurídicos",
-  sala: "Sala Azul",
+  sala: "Sala Verde",
   data: "2026-09-20",
   horaInicio: "09:00",
   horaFim: "10:00",
@@ -36,16 +36,16 @@ describe("fetchBookings", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const resultado = await fetchBookings("sala-azul", ["2026-09-20"]);
+    const resultado = await fetchBookings("sala-verde", ["2026-09-20"]);
 
     // Sala da UI (slug) é convertida para o nome usado pela API
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/agendamentos?sala=Sala%20Azul&data=2026-09-20"
+      "/api/agendamentos?sala=Sala%20Verde&data=2026-09-20"
     );
     expect(resultado["2026-09-20"]).toEqual([
       {
         id: "def-456",
-        roomId: "sala-azul",
+        roomId: "sala-verde",
         date: "2026-09-20",
         name: "Maria",
         department: "Secretaria Municipal de Assuntos Jurídicos",
@@ -54,7 +54,7 @@ describe("fetchBookings", () => {
       },
       {
         id: "abc-123",
-        roomId: "sala-azul",
+        roomId: "sala-verde",
         date: "2026-09-20",
         name: "João",
         department:
@@ -71,7 +71,7 @@ describe("fetchBookings", () => {
       vi.fn(async () => new Response("{\"error\":\"...\"}", { status: 500 }))
     );
 
-    await expect(fetchBookings("sala-azul", ["2026-09-20"])).rejects.toThrow(/500/);
+    await expect(fetchBookings("sala-verde", ["2026-09-20"])).rejects.toThrow(/500/);
   });
 
   it("lança erro quando a requisição falha (erro de rede)", async () => {
@@ -82,7 +82,7 @@ describe("fetchBookings", () => {
       })
     );
 
-    await expect(fetchBookings("sala-azul", ["2026-09-20"])).rejects.toThrow("network down");
+    await expect(fetchBookings("sala-verde", ["2026-09-20"])).rejects.toThrow("network down");
   });
 
   it("retorna objeto vazio quando a sala não existe", async () => {
