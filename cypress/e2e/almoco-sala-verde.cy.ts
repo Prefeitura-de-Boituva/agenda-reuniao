@@ -250,15 +250,19 @@ describe("UI — Edição: bloqueio de almoço e selection de departamento", () 
     cy.get("@editar.all").should("have.length", 0);
   });
 
-  it("tem selection de departamento com os setores novos e grava a troca", () => {
-    cy.get("[role='dialog'] #departamento-select")
-      .find("option")
-      .should("contain.text", COMITE);
-    cy.get("[role='dialog'] #departamento-select")
-      .find("option")
-      .should("contain.text", "Dívida Ativa");
+  it("tem combobox pesquisável de departamento e grava a troca", () => {
+    // Combobox (#88): focar abre a lista; sem busca ela mostra todas as opções.
+    cy.get("[role='dialog'] #departamento-select").click();
+    cy.get("[role='dialog'] [role='listbox']").should("be.visible");
+    cy.get("[role='dialog'] [role='option']").should("contain.text", COMITE);
+    cy.get("[role='dialog'] [role='option']").should("contain.text", "Dívida Ativa");
 
-    cy.get("[role='dialog'] #departamento-select").select(COMITE);
+    // Busca filtra sem diferenciar acentos: "comite" → "Comitê".
+    cy.get("[role='dialog'] #departamento-select").type("comite");
+    cy.get("[role='dialog'] [role='option']").should("have.length", 1);
+    cy.get("[role='dialog'] [role='option']").first().click();
+    cy.get("[role='dialog'] #departamento-select").should("have.value", COMITE);
+
     cy.contains("button", "Salvar").click();
     cy.wait("@editar").its("response.statusCode").should("eq", 200);
 

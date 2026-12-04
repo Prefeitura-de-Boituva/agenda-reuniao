@@ -3,15 +3,25 @@
 enum Departamento {
   @@type("pg/text@1")
   CHEFIA_GABINETE = "Chefia de Gabinete"
-  SEC_GOVERNO_PLANEJAMENTO = "Secretaria Municipal Governo e Planejamento Estratégico"
+  SEC_GOVERNO_PLANEJAMENTO = "Secretaria Municipal de Governo e Planejamento Estratégico"
   SEC_ASSUNTOS_JURIDICOS = "Secretaria Municipal de Assuntos Jurídicos"
-  SEC_ADMINISTRACAO = "Secretaria Municipal Administração, Gestão e Equipe Públicos"
+  SEC_ADMINISTRACAO = "Secretaria Municipal de Administração, Gestão e Equipamentos Públicos"
   SEC_FAZENDA = "Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças"
   SEC_TURISMO = "Secretaria Municipal Turismo, Juventude e Empreendedorismo"
   SEC_OBRAS_PUBLICAS = "Secretaria Municipal Obras Públicas"
   SEC_PLANEJAMENTO_URBANO = "Secretaria Municipal Planejamento Urbano e Habitação"
   DIVIDA_ATIVA = "Dívida Ativa"
   COMITE = "Comitê"
+  SEC_ASSISTENCIA_SOCIAL = "Secretaria Municipal de Assistência Social, Cidadania e Inclusão"
+  SEC_CULTURA_ECONOMIA_CRIATIVA = "Secretaria Municipal de Cultura e Economia Criativa"
+  SEC_EDUCACAO = "Secretaria Municipal da Educação"
+  SEC_ESPORTES = "Secretaria Municipal de Esportes"
+  SEC_MEIO_AMBIENTE = "Secretaria de Meio Ambiente, Parques e Bem-Estar Animal"
+  SEC_COMUNICACAO = "Secretaria Municipal de Comunicação"
+  SEC_SAUDE = "Secretaria Municipal de Saúde"
+  SEC_SERVICOS = "Secretaria Municipal de Serviços"
+  SEC_SEGURANCA_PUBLICA = "Secretaria Municipal de Segurança Pública"
+  SEC_TRANSITO_MOBILIDADE = "Secretaria Municipal de Trânsito e Mobilidade Urbana"
 }
 
 enum Sala {

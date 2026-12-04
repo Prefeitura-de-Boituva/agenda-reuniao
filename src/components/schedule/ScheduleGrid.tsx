@@ -19,7 +19,7 @@ import { DEPARTAMENTOS } from "@/lib/agendamentoOpcoes";
 import { ROOM_COLORS } from "@/lib/room-colors";
 import { NovoAgendamentoModal } from "./NovoAgendamentoModal";
 import { CancelarAgendamentoModal } from "./CancelarAgendamentoModal";
-import { Button, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Toast } from "@/components/ui";
+import { Button, Input, Combobox, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Toast } from "@/components/ui";
 import { getSlotError, isPastToday, isSlotValido } from "@/lib/validations";
 import { ApiError, editarAgendamento } from "@/lib/apiClient";
 import { cn } from "@/lib/utils";
@@ -118,7 +118,7 @@ function BookingFormModal({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (conflict || slotError || almocoError || pastError || saving) return;
+    if (conflict || slotError || almocoError || pastError || saving || !department.trim()) return;
     const base =
       booking ??
       ({
@@ -150,27 +150,16 @@ function BookingFormModal({
               onChange={(e) => setName(e.target.value)}
               required
             />
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="departamento-select" className="text-caption font-medium text-neutral-700">
-                Departamento
-              </label>
-              <select
-                id="departamento-select"
-                className={SELECT_CLASSES}
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                required
-              >
-                <option value="" disabled>
-                  Selecione
-                </option>
-                {departmentOptions.map((op) => (
-                  <option key={op} value={op}>
-                    {op}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Combobox
+              id="departamento-select"
+              label="Departamento"
+              value={department}
+              options={departmentOptions}
+              onChange={setDepartment}
+              placeholder="Selecione o departamento"
+              searchPlaceholder="Buscar departamento…"
+              required
+            />
             <div className="flex flex-col gap-1.5">
               <label htmlFor="horario-inicio" className="text-caption font-medium text-neutral-700">
                 Horário de início
@@ -241,7 +230,7 @@ function BookingFormModal({
             </Button>
             <Button
               type="submit"
-              disabled={saving || !!conflict || slotError !== null || !!almocoError || pastError !== null}
+              disabled={saving || !!conflict || slotError !== null || !!almocoError || pastError !== null || !department.trim()}
             >
               {saving ? "Salvando…" : mode === "create" ? "Agendar" : "Salvar"}
             </Button>

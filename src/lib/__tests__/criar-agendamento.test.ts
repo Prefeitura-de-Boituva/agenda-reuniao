@@ -654,4 +654,34 @@ describe("POST /api/agendamentos – criação", () => {
       expect(_store[0].departamento).toBe(departamento);
     });
   });
+
+  describe("departamentos renomeados e secretarias novas (#88)", () => {
+    it.each([
+      "Secretaria Municipal de Governo e Planejamento Estratégico",
+      "Secretaria Municipal de Administração, Gestão e Equipamentos Públicos",
+      "Secretaria Municipal de Assistência Social, Cidadania e Inclusão",
+      "Secretaria Municipal de Cultura e Economia Criativa",
+      "Secretaria Municipal da Educação",
+      "Secretaria Municipal de Esportes",
+      "Secretaria de Meio Ambiente, Parques e Bem-Estar Animal",
+      "Secretaria Municipal de Comunicação",
+      "Secretaria Municipal de Saúde",
+      "Secretaria Municipal de Serviços",
+      "Secretaria Municipal de Segurança Pública",
+      "Secretaria Municipal de Trânsito e Mobilidade Urbana",
+    ])("aceita %s", async (departamento) => {
+      const { status } = await post({ ...bodyValido, departamento });
+      expect(status).toBe(201);
+      expect(_store[0].departamento).toBe(departamento);
+    });
+
+    it.each([
+      "Secretaria Municipal Governo e Planejamento Estratégico",
+      "Secretaria Municipal Administração, Gestão e Equipe Públicos",
+    ])("rejeita o nome antigo %s", async (departamento) => {
+      const { status, json } = await post({ ...bodyValido, departamento });
+      expect(status).toBe(400);
+      expect(json.error).toBe("Departamento inválido.");
+    });
+  });
 });

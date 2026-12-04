@@ -1,0 +1,120 @@
+[
+  {
+    "id": "dropCheckConstraint.agendamento.agendamento_departamento_check_b8430444",
+    "label": "Drop check constraint \"agendamento_departamento_check_b8430444\" on \"agendamento\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "agendamento_departamento_check_b8430444",
+        "table": "agendamento"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"agendamento_departamento_check_b8430444\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agendamento_departamento_check_b8430444",
+          "public",
+          "\"public\".\"agendamento\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"agendamento_departamento_check_b8430444\"",
+        "sql": "ALTER TABLE \"public\".\"agendamento\" DROP CONSTRAINT \"agendamento_departamento_check_b8430444\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"agendamento_departamento_check_b8430444\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agendamento_departamento_check_b8430444",
+          "public",
+          "\"public\".\"agendamento\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "agendamento.departamento.rename_88",
+    "label": "Renomeia departamentos antigos (Governo e Administração) nas reservas existentes",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "agendamento",
+        "table": "agendamento"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "renomeia \"Secretaria Municipal Governo e Planejamento Estratégico\"",
+        "sql": "UPDATE \"public\".\"agendamento\" SET \"departamento\" = $1 WHERE \"departamento\" = $2",
+        "params": [
+          "Secretaria Municipal de Governo e Planejamento Estratégico",
+          "Secretaria Municipal Governo e Planejamento Estratégico"
+        ]
+      },
+      {
+        "description": "renomeia \"Secretaria Municipal Administração, Gestão e Equipe Públicos\"",
+        "sql": "UPDATE \"public\".\"agendamento\" SET \"departamento\" = $1 WHERE \"departamento\" = $2",
+        "params": [
+          "Secretaria Municipal de Administração, Gestão e Equipamentos Públicos",
+          "Secretaria Municipal Administração, Gestão e Equipe Públicos"
+        ]
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.agendamento.agendamento_departamento_check_3aec0075",
+    "label": "Add check constraint \"agendamento_departamento_check_3aec0075\" on \"agendamento\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "agendamento_departamento_check_3aec0075",
+        "table": "agendamento"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"agendamento_departamento_check_3aec0075\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agendamento_departamento_check_3aec0075",
+          "public",
+          "\"public\".\"agendamento\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"agendamento_departamento_check_3aec0075\"",
+        "sql": "ALTER TABLE \"public\".\"agendamento\" ADD CONSTRAINT \"agendamento_departamento_check_3aec0075\" CHECK (\"departamento\" IN ('Chefia de Gabinete', 'Secretaria Municipal de Governo e Planejamento Estratégico', 'Secretaria Municipal de Assuntos Jurídicos', 'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos', 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças', 'Secretaria Municipal Turismo, Juventude e Empreendedorismo', 'Secretaria Municipal Obras Públicas', 'Secretaria Municipal Planejamento Urbano e Habitação', 'Dívida Ativa', 'Comitê', 'Secretaria Municipal de Assistência Social, Cidadania e Inclusão', 'Secretaria Municipal de Cultura e Economia Criativa', 'Secretaria Municipal da Educação', 'Secretaria Municipal de Esportes', 'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal', 'Secretaria Municipal de Comunicação', 'Secretaria Municipal de Saúde', 'Secretaria Municipal de Serviços', 'Secretaria Municipal de Segurança Pública', 'Secretaria Municipal de Trânsito e Mobilidade Urbana'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"agendamento_departamento_check_3aec0075\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agendamento_departamento_check_3aec0075",
+          "public",
+          "\"public\".\"agendamento\""
+        ]
+      }
+    ]
+  }
+]
