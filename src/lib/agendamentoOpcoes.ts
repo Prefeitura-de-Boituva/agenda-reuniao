@@ -11,15 +11,25 @@ export const SALAS = ["Sala Azul", "Sala Verde", "Sala Amarela"] as const;
 
 export const DEPARTAMENTOS = [
   "Chefia de Gabinete",
-  "Secretaria Municipal Governo e Planejamento Estratégico",
+  "Secretaria Municipal de Governo e Planejamento Estratégico",
   "Secretaria Municipal de Assuntos Jurídicos",
-  "Secretaria Municipal Administração, Gestão e Equipe Públicos",
+  "Secretaria Municipal de Administração, Gestão e Equipamentos Públicos",
   "Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças",
   "Secretaria Municipal Turismo, Juventude e Empreendedorismo",
   "Secretaria Municipal Obras Públicas",
   "Secretaria Municipal Planejamento Urbano e Habitação",
   "Dívida Ativa",
   "Comitê",
+  "Secretaria Municipal de Assistência Social, Cidadania e Inclusão",
+  "Secretaria Municipal de Cultura e Economia Criativa",
+  "Secretaria Municipal da Educação",
+  "Secretaria Municipal de Esportes",
+  "Secretaria de Meio Ambiente, Parques e Bem-Estar Animal",
+  "Secretaria Municipal de Comunicação",
+  "Secretaria Municipal de Saúde",
+  "Secretaria Municipal de Serviços",
+  "Secretaria Municipal de Segurança Pública",
+  "Secretaria Municipal de Trânsito e Mobilidade Urbana",
 ] as const;
 
 export type Sala = (typeof SALAS)[number];

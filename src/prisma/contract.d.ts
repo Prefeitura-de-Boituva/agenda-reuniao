@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'803a9a0f3a939df625987fc8f89872ced4562df6549ac8009e51eb61cbe5baa2'>;
+  StorageHashBase<'25de9c851d55d78991dcdae251cf4be115de4d066731a443a0998c832d831dfa'>;
 export type ExecutionHash =
   ExecutionHashBase<'43bf20e8bf58a8241ae2535c17f7a6fa8337ffdd5c26007207045c984cb37131'>;
 export type ProfileHash =
@@ -247,15 +247,25 @@ export type FieldOutputTypes = {
       readonly nome: CodecTypes['pg/text@1']['output'];
       readonly departamento:
         | 'Chefia de Gabinete'
-        | 'Secretaria Municipal Governo e Planejamento Estratégico'
+        | 'Secretaria Municipal de Governo e Planejamento Estratégico'
         | 'Secretaria Municipal de Assuntos Jurídicos'
-        | 'Secretaria Municipal Administração, Gestão e Equipe Públicos'
+        | 'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos'
         | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
         | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
         | 'Secretaria Municipal Obras Públicas'
         | 'Secretaria Municipal Planejamento Urbano e Habitação'
         | 'Dívida Ativa'
-        | 'Comitê';
+        | 'Comitê'
+        | 'Secretaria Municipal de Assistência Social, Cidadania e Inclusão'
+        | 'Secretaria Municipal de Cultura e Economia Criativa'
+        | 'Secretaria Municipal da Educação'
+        | 'Secretaria Municipal de Esportes'
+        | 'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal'
+        | 'Secretaria Municipal de Comunicação'
+        | 'Secretaria Municipal de Saúde'
+        | 'Secretaria Municipal de Serviços'
+        | 'Secretaria Municipal de Segurança Pública'
+        | 'Secretaria Municipal de Trânsito e Mobilidade Urbana';
       readonly sala: 'Sala Azul' | 'Sala Verde' | 'Sala Amarela';
       readonly data: CodecTypes['pg/date-string@1']['output'];
       readonly horaInicio: Varchar<5>;
@@ -272,15 +282,25 @@ export type FieldInputTypes = {
       readonly nome: CodecTypes['pg/text@1']['input'];
       readonly departamento:
         | 'Chefia de Gabinete'
-        | 'Secretaria Municipal Governo e Planejamento Estratégico'
+        | 'Secretaria Municipal de Governo e Planejamento Estratégico'
         | 'Secretaria Municipal de Assuntos Jurídicos'
-        | 'Secretaria Municipal Administração, Gestão e Equipe Públicos'
+        | 'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos'
         | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
         | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
         | 'Secretaria Municipal Obras Públicas'
         | 'Secretaria Municipal Planejamento Urbano e Habitação'
         | 'Dívida Ativa'
-        | 'Comitê';
+        | 'Comitê'
+        | 'Secretaria Municipal de Assistência Social, Cidadania e Inclusão'
+        | 'Secretaria Municipal de Cultura e Economia Criativa'
+        | 'Secretaria Municipal da Educação'
+        | 'Secretaria Municipal de Esportes'
+        | 'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal'
+        | 'Secretaria Municipal de Comunicação'
+        | 'Secretaria Municipal de Saúde'
+        | 'Secretaria Municipal de Serviços'
+        | 'Secretaria Municipal de Segurança Pública'
+        | 'Secretaria Municipal de Trânsito e Mobilidade Urbana';
       readonly sala: 'Sala Azul' | 'Sala Verde' | 'Sala Amarela';
       readonly data: CodecTypes['pg/date-string@1']['input'];
       readonly horaInicio: CodecTypes['sql/varchar@1']['input'];
@@ -298,15 +318,25 @@ export type StorageColumnTypes = {
       readonly data: CodecTypes['pg/date-string@1']['output'];
       readonly departamento:
         | 'Chefia de Gabinete'
-        | 'Secretaria Municipal Governo e Planejamento Estratégico'
+        | 'Secretaria Municipal de Governo e Planejamento Estratégico'
         | 'Secretaria Municipal de Assuntos Jurídicos'
-        | 'Secretaria Municipal Administração, Gestão e Equipe Públicos'
+        | 'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos'
         | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
         | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
         | 'Secretaria Municipal Obras Públicas'
         | 'Secretaria Municipal Planejamento Urbano e Habitação'
         | 'Dívida Ativa'
-        | 'Comitê';
+        | 'Comitê'
+        | 'Secretaria Municipal de Assistência Social, Cidadania e Inclusão'
+        | 'Secretaria Municipal de Cultura e Economia Criativa'
+        | 'Secretaria Municipal da Educação'
+        | 'Secretaria Municipal de Esportes'
+        | 'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal'
+        | 'Secretaria Municipal de Comunicação'
+        | 'Secretaria Municipal de Saúde'
+        | 'Secretaria Municipal de Serviços'
+        | 'Secretaria Municipal de Segurança Pública'
+        | 'Secretaria Municipal de Trânsito e Mobilidade Urbana';
       readonly horaFim: Varchar<5>;
       readonly horaInicio: Varchar<5>;
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -323,15 +353,25 @@ export type StorageColumnInputTypes = {
       readonly data: CodecTypes['pg/date-string@1']['input'];
       readonly departamento:
         | 'Chefia de Gabinete'
-        | 'Secretaria Municipal Governo e Planejamento Estratégico'
+        | 'Secretaria Municipal de Governo e Planejamento Estratégico'
         | 'Secretaria Municipal de Assuntos Jurídicos'
-        | 'Secretaria Municipal Administração, Gestão e Equipe Públicos'
+        | 'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos'
         | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
         | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
         | 'Secretaria Municipal Obras Públicas'
         | 'Secretaria Municipal Planejamento Urbano e Habitação'
         | 'Dívida Ativa'
-        | 'Comitê';
+        | 'Comitê'
+        | 'Secretaria Municipal de Assistência Social, Cidadania e Inclusão'
+        | 'Secretaria Municipal de Cultura e Economia Criativa'
+        | 'Secretaria Municipal da Educação'
+        | 'Secretaria Municipal de Esportes'
+        | 'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal'
+        | 'Secretaria Municipal de Comunicação'
+        | 'Secretaria Municipal de Saúde'
+        | 'Secretaria Municipal de Serviços'
+        | 'Secretaria Municipal de Segurança Pública'
+        | 'Secretaria Municipal de Trânsito e Mobilidade Urbana';
       readonly horaFim: CodecTypes['sql/varchar@1']['input'];
       readonly horaInicio: CodecTypes['sql/varchar@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -347,15 +387,25 @@ export namespace Models {
     nome: CodecTypes['pg/text@1']['output'];
     departamento:
       | 'Chefia de Gabinete'
-      | 'Secretaria Municipal Governo e Planejamento Estratégico'
+      | 'Secretaria Municipal de Governo e Planejamento Estratégico'
       | 'Secretaria Municipal de Assuntos Jurídicos'
-      | 'Secretaria Municipal Administração, Gestão e Equipe Públicos'
+      | 'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos'
       | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
       | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
       | 'Secretaria Municipal Obras Públicas'
       | 'Secretaria Municipal Planejamento Urbano e Habitação'
       | 'Dívida Ativa'
-      | 'Comitê';
+      | 'Comitê'
+      | 'Secretaria Municipal de Assistência Social, Cidadania e Inclusão'
+      | 'Secretaria Municipal de Cultura e Economia Criativa'
+      | 'Secretaria Municipal da Educação'
+      | 'Secretaria Municipal de Esportes'
+      | 'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal'
+      | 'Secretaria Municipal de Comunicação'
+      | 'Secretaria Municipal de Saúde'
+      | 'Secretaria Municipal de Serviços'
+      | 'Secretaria Municipal de Segurança Pública'
+      | 'Secretaria Municipal de Trânsito e Mobilidade Urbana';
     sala: 'Sala Azul' | 'Sala Verde' | 'Sala Amarela';
     data: CodecTypes['pg/date-string@1']['output'];
     horaInicio: Varchar<5>;
@@ -452,15 +502,25 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly [
                 'Chefia de Gabinete',
-                'Secretaria Municipal Governo e Planejamento Estratégico',
+                'Secretaria Municipal de Governo e Planejamento Estratégico',
                 'Secretaria Municipal de Assuntos Jurídicos',
-                'Secretaria Municipal Administração, Gestão e Equipe Públicos',
+                'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos',
                 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças',
                 'Secretaria Municipal Turismo, Juventude e Empreendedorismo',
                 'Secretaria Municipal Obras Públicas',
                 'Secretaria Municipal Planejamento Urbano e Habitação',
                 'Dívida Ativa',
                 'Comitê',
+                'Secretaria Municipal de Assistência Social, Cidadania e Inclusão',
+                'Secretaria Municipal de Cultura e Economia Criativa',
+                'Secretaria Municipal da Educação',
+                'Secretaria Municipal de Esportes',
+                'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal',
+                'Secretaria Municipal de Comunicação',
+                'Secretaria Municipal de Saúde',
+                'Secretaria Municipal de Serviços',
+                'Secretaria Municipal de Segurança Pública',
+                'Secretaria Municipal de Trânsito e Mobilidade Urbana',
               ];
             };
             readonly Sala: {
@@ -562,7 +622,7 @@ type ContractBase = Omit<
               { readonly name: 'CHEFIA_GABINETE'; readonly value: 'Chefia de Gabinete' },
               {
                 readonly name: 'SEC_GOVERNO_PLANEJAMENTO';
-                readonly value: 'Secretaria Municipal Governo e Planejamento Estratégico';
+                readonly value: 'Secretaria Municipal de Governo e Planejamento Estratégico';
               },
               {
                 readonly name: 'SEC_ASSUNTOS_JURIDICOS';
@@ -570,7 +630,7 @@ type ContractBase = Omit<
               },
               {
                 readonly name: 'SEC_ADMINISTRACAO';
-                readonly value: 'Secretaria Municipal Administração, Gestão e Equipe Públicos';
+                readonly value: 'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos';
               },
               {
                 readonly name: 'SEC_FAZENDA';
@@ -590,6 +650,34 @@ type ContractBase = Omit<
               },
               { readonly name: 'DIVIDA_ATIVA'; readonly value: 'Dívida Ativa' },
               { readonly name: 'COMITE'; readonly value: 'Comitê' },
+              {
+                readonly name: 'SEC_ASSISTENCIA_SOCIAL';
+                readonly value: 'Secretaria Municipal de Assistência Social, Cidadania e Inclusão';
+              },
+              {
+                readonly name: 'SEC_CULTURA_ECONOMIA_CRIATIVA';
+                readonly value: 'Secretaria Municipal de Cultura e Economia Criativa';
+              },
+              { readonly name: 'SEC_EDUCACAO'; readonly value: 'Secretaria Municipal da Educação' },
+              { readonly name: 'SEC_ESPORTES'; readonly value: 'Secretaria Municipal de Esportes' },
+              {
+                readonly name: 'SEC_MEIO_AMBIENTE';
+                readonly value: 'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal';
+              },
+              {
+                readonly name: 'SEC_COMUNICACAO';
+                readonly value: 'Secretaria Municipal de Comunicação';
+              },
+              { readonly name: 'SEC_SAUDE'; readonly value: 'Secretaria Municipal de Saúde' },
+              { readonly name: 'SEC_SERVICOS'; readonly value: 'Secretaria Municipal de Serviços' },
+              {
+                readonly name: 'SEC_SEGURANCA_PUBLICA';
+                readonly value: 'Secretaria Municipal de Segurança Pública';
+              },
+              {
+                readonly name: 'SEC_TRANSITO_MOBILIDADE';
+                readonly value: 'Secretaria Municipal de Trânsito e Mobilidade Urbana';
+              },
             ];
           };
           readonly Sala: {

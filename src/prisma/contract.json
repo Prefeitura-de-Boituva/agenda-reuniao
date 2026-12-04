@@ -22,7 +22,7 @@
               },
               {
                 "name": "SEC_GOVERNO_PLANEJAMENTO",
-                "value": "Secretaria Municipal Governo e Planejamento Estratégico"
+                "value": "Secretaria Municipal de Governo e Planejamento Estratégico"
               },
               {
                 "name": "SEC_ASSUNTOS_JURIDICOS",
@@ -30,7 +30,7 @@
               },
               {
                 "name": "SEC_ADMINISTRACAO",
-                "value": "Secretaria Municipal Administração, Gestão e Equipe Públicos"
+                "value": "Secretaria Municipal de Administração, Gestão e Equipamentos Públicos"
               },
               {
                 "name": "SEC_FAZENDA",
@@ -55,6 +55,46 @@
               {
                 "name": "COMITE",
                 "value": "Comitê"
+              },
+              {
+                "name": "SEC_ASSISTENCIA_SOCIAL",
+                "value": "Secretaria Municipal de Assistência Social, Cidadania e Inclusão"
+              },
+              {
+                "name": "SEC_CULTURA_ECONOMIA_CRIATIVA",
+                "value": "Secretaria Municipal de Cultura e Economia Criativa"
+              },
+              {
+                "name": "SEC_EDUCACAO",
+                "value": "Secretaria Municipal da Educação"
+              },
+              {
+                "name": "SEC_ESPORTES",
+                "value": "Secretaria Municipal de Esportes"
+              },
+              {
+                "name": "SEC_MEIO_AMBIENTE",
+                "value": "Secretaria de Meio Ambiente, Parques e Bem-Estar Animal"
+              },
+              {
+                "name": "SEC_COMUNICACAO",
+                "value": "Secretaria Municipal de Comunicação"
+              },
+              {
+                "name": "SEC_SAUDE",
+                "value": "Secretaria Municipal de Saúde"
+              },
+              {
+                "name": "SEC_SERVICOS",
+                "value": "Secretaria Municipal de Serviços"
+              },
+              {
+                "name": "SEC_SEGURANCA_PUBLICA",
+                "value": "Secretaria Municipal de Segurança Pública"
+              },
+              {
+                "name": "SEC_TRANSITO_MOBILIDADE",
+                "value": "Secretaria Municipal de Trânsito e Mobilidade Urbana"
               }
             ]
           },
@@ -208,8 +248,8 @@
             "agendamento": {
               "checks": [
                 {
-                  "expression": "\"departamento\" IN ('Chefia de Gabinete', 'Secretaria Municipal Governo e Planejamento Estratégico', 'Secretaria Municipal de Assuntos Jurídicos', 'Secretaria Municipal Administração, Gestão e Equipe Públicos', 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças', 'Secretaria Municipal Turismo, Juventude e Empreendedorismo', 'Secretaria Municipal Obras Públicas', 'Secretaria Municipal Planejamento Urbano e Habitação', 'Dívida Ativa', 'Comitê')",
-                  "name": "agendamento_departamento_check_b8430444",
+                  "expression": "\"departamento\" IN ('Chefia de Gabinete', 'Secretaria Municipal de Governo e Planejamento Estratégico', 'Secretaria Municipal de Assuntos Jurídicos', 'Secretaria Municipal de Administração, Gestão e Equipamentos Públicos', 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças', 'Secretaria Municipal Turismo, Juventude e Empreendedorismo', 'Secretaria Municipal Obras Públicas', 'Secretaria Municipal Planejamento Urbano e Habitação', 'Dívida Ativa', 'Comitê', 'Secretaria Municipal de Assistência Social, Cidadania e Inclusão', 'Secretaria Municipal de Cultura e Economia Criativa', 'Secretaria Municipal da Educação', 'Secretaria Municipal de Esportes', 'Secretaria de Meio Ambiente, Parques e Bem-Estar Animal', 'Secretaria Municipal de Comunicação', 'Secretaria Municipal de Saúde', 'Secretaria Municipal de Serviços', 'Secretaria Municipal de Segurança Pública', 'Secretaria Municipal de Trânsito e Mobilidade Urbana')",
+                  "name": "agendamento_departamento_check_3aec0075",
                   "prefix": "agendamento_departamento_check"
                 },
                 {
@@ -310,15 +350,25 @@
               "kind": "valueSet",
               "values": [
                 "Chefia de Gabinete",
-                "Secretaria Municipal Governo e Planejamento Estratégico",
+                "Secretaria Municipal de Governo e Planejamento Estratégico",
                 "Secretaria Municipal de Assuntos Jurídicos",
-                "Secretaria Municipal Administração, Gestão e Equipe Públicos",
+                "Secretaria Municipal de Administração, Gestão e Equipamentos Públicos",
                 "Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças",
                 "Secretaria Municipal Turismo, Juventude e Empreendedorismo",
                 "Secretaria Municipal Obras Públicas",
                 "Secretaria Municipal Planejamento Urbano e Habitação",
                 "Dívida Ativa",
-                "Comitê"
+                "Comitê",
+                "Secretaria Municipal de Assistência Social, Cidadania e Inclusão",
+                "Secretaria Municipal de Cultura e Economia Criativa",
+                "Secretaria Municipal da Educação",
+                "Secretaria Municipal de Esportes",
+                "Secretaria de Meio Ambiente, Parques e Bem-Estar Animal",
+                "Secretaria Municipal de Comunicação",
+                "Secretaria Municipal de Saúde",
+                "Secretaria Municipal de Serviços",
+                "Secretaria Municipal de Segurança Pública",
+                "Secretaria Municipal de Trânsito e Mobilidade Urbana"
               ]
             },
             "Sala": {
@@ -335,7 +385,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "803a9a0f3a939df625987fc8f89872ced4562df6549ac8009e51eb61cbe5baa2"
+    "storageHash": "25de9c851d55d78991dcdae251cf4be115de4d066731a443a0998c832d831dfa"
   },
   "execution": {
     "executionHash": "43bf20e8bf58a8241ae2535c17f7a6fa8337ffdd5c26007207045c984cb37131",
