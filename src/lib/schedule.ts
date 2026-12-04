@@ -115,6 +115,26 @@ export function findBookingConflict(
   return bookings.find((b) => b.id !== ignoreId && b.startTime < endTime && startTime < b.endTime);
 }
 
+/**
+ * Horário de almoço da Sala Verde (issue #86): intervalo indisponível por regra,
+ * sem agendamento fantasma no banco. Vale a mesma sobreposição de
+ * `findBookingConflict`: termina às 11:00 ou começa às 14:00 não conflita.
+ */
+export const ALMOCO_SALA_VERDE = { inicio: "11:00", fim: "14:00" } as const;
+
+export const MSG_ALMOCO_SALA_VERDE =
+  "Indisponível para agendamento: a Sala Verde não está disponível entre 11h e 14h devido ao horário de almoço.";
+
+export function getErroAlmocoSalaVerde(
+  sala: string,
+  startTime: string,
+  endTime: string
+): string | null {
+  if (sala !== "Sala Verde") return null;
+  const tocaAlmoco = endTime > ALMOCO_SALA_VERDE.inicio && startTime < ALMOCO_SALA_VERDE.fim;
+  return tocaAlmoco ? MSG_ALMOCO_SALA_VERDE : null;
+}
+
 export function buildRoomSchedule(
   room: Room,
   startDate: Date,

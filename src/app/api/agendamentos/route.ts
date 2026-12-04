@@ -12,6 +12,7 @@ import {
   isSlotValido,
   MSG_DATA_PASSADA,
 } from "@/lib/validations";
+import { getErroAlmocoSalaVerde } from "@/lib/schedule";
 import { db } from "@/prisma/db";
 import {
   MSG_CONFLITO_HORARIO,
@@ -94,6 +95,13 @@ export async function POST(request: Request) {
     : getSlotError(horaInicio, horaFim);
   if (slotError) {
     return Response.json({ error: slotError }, { status: 400 });
+  }
+
+  // Issue #86: a Sala Verde fica indisponível no almoço (11h–14h) por regra,
+  // sem agendamento fantasma no banco. Defesa no servidor; a UI só antecipa.
+  const erroAlmoco = getErroAlmocoSalaVerde(salaValida, horaInicio, horaFim);
+  if (erroAlmoco) {
+    return Response.json({ error: erroAlmoco }, { status: 400 });
   }
 
   const novoAgendamento = {

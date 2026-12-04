@@ -11,9 +11,11 @@ import {
   getWeekDates,
   parseDate,
   toISODate,
+  getErroAlmocoSalaVerde,
   SLOT_MINUTES,
 } from "@/lib/schedule";
 import { ROOMS } from "@/lib/rooms";
+import { DEPARTAMENTOS } from "@/lib/agendamentoOpcoes";
 import { ROOM_COLORS } from "@/lib/room-colors";
 import { NovoAgendamentoModal } from "./NovoAgendamentoModal";
 import { CancelarAgendamentoModal } from "./CancelarAgendamentoModal";
@@ -102,13 +104,21 @@ function BookingFormModal({
   );
   const endTime = computeEndTime(startTime, durationBlocks);
   const conflict = findConflict(startTime, durationBlocks);
+  // Um agendamento antigo com departamento fora da lista (ex.: removido do enum)
+  // continua editável: entra como opção extra para não sumir do select.
+  const departmentOptions: string[] = (DEPARTAMENTOS as readonly string[]).includes(department)
+    ? [...DEPARTAMENTOS]
+    : [department, ...DEPARTAMENTOS];
   const slotError = isSlotValido(startTime, endTime) ? null : getSlotError(startTime, endTime);
+
+  // Issue #86: almoço da Sala Verde (11h–14h), mesma regra e mensagem da API.
+  const almocoError = getErroAlmocoSalaVerde(room.name, startTime, endTime);
 
   const pastError = isPastToday(date, startTime) ? "Horário já passou no dia atual." : null;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (conflict || slotError || pastError || saving) return;
+    if (conflict || slotError || almocoError || pastError || saving) return;
     const base =
       booking ??
       ({
@@ -140,12 +150,27 @@ function BookingFormModal({
               onChange={(e) => setName(e.target.value)}
               required
             />
-            <Input
-              label="Departamento"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              required
-            />
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="departamento-select" className="text-caption font-medium text-neutral-700">
+                Departamento
+              </label>
+              <select
+                id="departamento-select"
+                className={SELECT_CLASSES}
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  Selecione
+                </option>
+                {departmentOptions.map((op) => (
+                  <option key={op} value={op}>
+                    {op}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="horario-inicio" className="text-caption font-medium text-neutral-700">
                 Horário de início
@@ -199,6 +224,11 @@ function BookingFormModal({
                 {slotError}
               </p>
             )}
+            {almocoError && (
+              <p className="text-tiny font-medium text-danger-700" role="alert">
+                {almocoError}
+              </p>
+            )}
             {externalError && (
               <p className="text-tiny font-medium text-danger-700" role="alert">
                 {externalError}
@@ -211,7 +241,7 @@ function BookingFormModal({
             </Button>
             <Button
               type="submit"
-              disabled={saving || !!conflict || slotError !== null || pastError !== null}
+              disabled={saving || !!conflict || slotError !== null || !!almocoError || pastError !== null}
             >
               {saving ? "Salvando…" : mode === "create" ? "Agendar" : "Salvar"}
             </Button>

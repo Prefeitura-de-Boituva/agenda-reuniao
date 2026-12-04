@@ -473,8 +473,9 @@ describe("POST /api/agendamentos – criação", () => {
       const { status } = await post({
         ...bodyValido,
         sala: "Sala Verde",
-        horaInicio: "10:30",
-        horaFim: "11:30",
+        // Fora do almoço da Verde (11h–14h, issue #86) para medir só a sala.
+        horaInicio: "09:00",
+        horaFim: "10:00",
       });
 
       expect(status).toBe(201);
@@ -585,6 +586,72 @@ describe("POST /api/agendamentos – criação", () => {
       const { json } = await post(bodyValido);
 
       expect(JSON.stringify(json)).not.toMatch(/23505|SqlQueryError|duplicate key/);
+    });
+  });
+
+  describe("400 – almoço da Sala Verde 11h–14h (#86)", () => {
+    const MSG =
+      "Indisponível para agendamento: a Sala Verde não está disponível entre 11h e 14h devido ao horário de almoço.";
+
+    it("bloqueia reserva inteiramente dentro do almoço", async () => {
+      const { status, json } = await post({
+        ...bodyValido,
+        sala: "Sala Verde",
+        horaInicio: "12:00",
+        horaFim: "13:00",
+      });
+
+      expect(status).toBe(400);
+      expect(json.error).toBe(MSG);
+      expect(_store).toHaveLength(0);
+    });
+
+    it("bloqueia reserva que só invade o almoço no fim", async () => {
+      const { status } = await post({
+        ...bodyValido,
+        sala: "Sala Verde",
+        horaInicio: "10:30",
+        horaFim: "12:00",
+      });
+      expect(status).toBe(400);
+    });
+
+    it("permite terminar exatamente às 11:00", async () => {
+      const { status } = await post({
+        ...bodyValido,
+        sala: "Sala Verde",
+        horaInicio: "10:30",
+        horaFim: "11:00",
+      });
+      expect(status).toBe(201);
+    });
+
+    it("permite começar exatamente às 14:00", async () => {
+      const { status } = await post({
+        ...bodyValido,
+        sala: "Sala Verde",
+        horaInicio: "14:00",
+        horaFim: "14:30",
+      });
+      expect(status).toBe(201);
+    });
+
+    it("não se aplica às demais salas no almoço", async () => {
+      const { status } = await post({
+        ...bodyValido,
+        sala: "Sala Amarela",
+        horaInicio: "12:00",
+        horaFim: "13:00",
+      });
+      expect(status).toBe(201);
+    });
+  });
+
+  describe("201 – departamentos novos (#86)", () => {
+    it.each(["Dívida Ativa", "Comitê"])("aceita %s", async (departamento) => {
+      const { status } = await post({ ...bodyValido, departamento });
+      expect(status).toBe(201);
+      expect(_store[0].departamento).toBe(departamento);
     });
   });
 });

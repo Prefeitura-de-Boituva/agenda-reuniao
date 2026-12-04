@@ -18,6 +18,8 @@ export const DEPARTAMENTOS = [
   "Secretaria Municipal Turismo, Juventude e Empreendedorismo",
   "Secretaria Municipal Obras Públicas",
   "Secretaria Municipal Planejamento Urbano e Habitação",
+  "Dívida Ativa",
+  "Comitê",
 ] as const;
 
 export type Sala = (typeof SALAS)[number];

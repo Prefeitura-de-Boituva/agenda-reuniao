@@ -9,6 +9,7 @@ import {
   isSlotValido,
   jaPassou,
 } from "@/lib/validations";
+import { getErroAlmocoSalaVerde } from "@/lib/schedule";
 import { db } from "@/prisma/db";
 import { MSG_CONFLITO_HORARIO, categorizarErroDb, registrarErroDb } from "@/prisma/errors";
 import type { Models } from "@/prisma/contract.d";
@@ -161,6 +162,13 @@ export async function PUT(
     const slotError = isSlotValido(horaInicio, horaFim) ? null : getSlotError(horaInicio, horaFim);
     if (slotError) {
       return Response.json({ error: slotError }, { status: 400 });
+    }
+
+    // Issue #86: editar para dentro do almoço da Sala Verde (11h–14h) é bloqueado
+    // pela mesma regra da criação; a sala vem do banco porque é imutável na edição.
+    const erroAlmoco = getErroAlmocoSalaVerde(agendamento.sala, horaInicio, horaFim);
+    if (erroAlmoco) {
+      return Response.json({ error: erroAlmoco }, { status: 400 });
     }
 
     const dados = {

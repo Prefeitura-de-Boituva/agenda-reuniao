@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CLOSING_HOUR, OPENING_HOUR, SLOT_MINUTES, findBookingConflict, generateTimeSlots, getBookingStatus } from "@/lib/schedule";
+import {
+  CLOSING_HOUR,
+  OPENING_HOUR,
+  SLOT_MINUTES,
+  findBookingConflict,
+  generateTimeSlots,
+  getBookingStatus,
+  getErroAlmocoSalaVerde,
+} from "@/lib/schedule";
 import { isSlotValido, timeToMinutes } from "@/lib/validations";
 import type { Booking } from "@/types/schedule";
 
@@ -138,5 +146,33 @@ describe("findBookingConflict", () => {
   it("devolve o primeiro agendamento conflitante", () => {
     const outro: Booking = { ...booking, id: "b2", startTime: "10:30", endTime: "12:00" };
     expect(findBookingConflict("10:00", "12:00", [outro, booking])).toBe(outro);
+  });
+});
+
+describe("getErroAlmocoSalaVerde (#86)", () => {
+  const MSG =
+    "Indisponível para agendamento: a Sala Verde não está disponível entre 11h e 14h devido ao horário de almoço.";
+
+  it.each([
+    ["11:30", "12:00"],
+    ["10:30", "12:00"],
+    ["13:00", "14:30"],
+    ["11:00", "11:30"],
+    ["10:00", "16:00"],
+  ])("bloqueia a Sala Verde %s–%s", (inicio, fim) => {
+    expect(getErroAlmocoSalaVerde("Sala Verde", inicio, fim)).toBe(MSG);
+  });
+
+  it.each([
+    ["10:30", "11:00"],
+    ["08:00", "11:00"],
+    ["14:00", "14:30"],
+    ["14:00", "16:00"],
+  ])("permite a Sala Verde %s–%s (limite exato do almoço)", (inicio, fim) => {
+    expect(getErroAlmocoSalaVerde("Sala Verde", inicio, fim)).toBeNull();
+  });
+
+  it.each(["Sala Azul", "Sala Amarela"])("não se aplica à %s", (sala) => {
+    expect(getErroAlmocoSalaVerde(sala, "12:00", "13:00")).toBeNull();
   });
 });

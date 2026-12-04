@@ -11,7 +11,12 @@ import {
 import { DEPARTAMENTOS } from "@/lib/agendamentoOpcoes";
 import { fetchBookings } from "@/lib/bookings";
 import { ROOMS } from "@/lib/rooms";
-import { findBookingConflict, toISODate } from "@/lib/schedule";
+import {
+  findBookingConflict,
+  getErroAlmocoSalaVerde,
+  MSG_ALMOCO_SALA_VERDE,
+  toISODate,
+} from "@/lib/schedule";
 import {
   getSlotError,
   isDataPassada,
@@ -120,8 +125,9 @@ export function NovoAgendamentoModal({
       SLOTS_INICIO.map((value, i) => ({
         value,
         conflito: findBookingConflict(value, SLOTS_FIM[i], bookingsConflito),
+        almoco: getErroAlmocoSalaVerde(sala, value, SLOTS_FIM[i]) !== null,
       })),
-    [bookingsConflito]
+    [bookingsConflito, sala]
   );
 
   const slotsFim = useMemo(
@@ -129,8 +135,9 @@ export function NovoAgendamentoModal({
       SLOTS_FIM.map((value) => ({
         value,
         conflito: findBookingConflict(inicio, value, bookingsConflito),
+        almoco: getErroAlmocoSalaVerde(sala, inicio, value) !== null,
       })),
-    [inicio, bookingsConflito]
+    [inicio, bookingsConflito, sala]
   );
 
   const conflitoAtual = findBookingConflict(inicio, fim, bookingsConflito);
@@ -150,6 +157,9 @@ export function NovoAgendamentoModal({
     if (!isDataValida(data)) return "Data inválida. Use o formato YYYY-MM-DD.";
     const erroSlot = getSlotError(inicio, fim);
     if (erroSlot) return erroSlot;
+    // Issue #86: almoço da Sala Verde (11h–14h), mesma regra e mensagem da API.
+    const erroAlmoco = getErroAlmocoSalaVerde(sala, inicio, fim);
+    if (erroAlmoco) return erroAlmoco;
     // Guarda extra: o botão já fica desabilitado em conflito, mas o submit
     // implícito (Enter num campo) não deve passar. Mesma mensagem do 409 da API.
     if (conflitoAtual) return "Horário conflita com agendamento existente";
@@ -231,15 +241,21 @@ export function NovoAgendamentoModal({
                   <option
                     key={slot.value}
                     value={slot.value}
-                    disabled={!!slot.conflito}
-                    className={slot.conflito ? "opacity-50 cursor-not-allowed" : undefined}
+                    disabled={!!slot.conflito || slot.almoco}
+                    className={slot.conflito || slot.almoco ? "opacity-50 cursor-not-allowed" : undefined}
                     title={
                       slot.conflito
                         ? `Horário já agendado por ${slot.conflito.name} — ${slot.conflito.department}`
-                        : undefined
+                        : slot.almoco
+                          ? MSG_ALMOCO_SALA_VERDE
+                          : undefined
                     }
                   >
-                    {slot.conflito ? `${slot.value} (Ocupado)` : slot.value}
+                    {slot.conflito
+                      ? `${slot.value} (Ocupado)`
+                      : slot.almoco
+                        ? `${slot.value} (Almoço)`
+                        : slot.value}
                   </option>
                 ))}
               </select>
@@ -261,15 +277,21 @@ export function NovoAgendamentoModal({
                     <option
                       key={slot.value}
                       value={slot.value}
-                      disabled={!!slot.conflito}
-                      className={slot.conflito ? "opacity-50 cursor-not-allowed" : undefined}
+                      disabled={!!slot.conflito || slot.almoco}
+                      className={slot.conflito || slot.almoco ? "opacity-50 cursor-not-allowed" : undefined}
                       title={
                         slot.conflito
                           ? `Horário já agendado por ${slot.conflito.name} — ${slot.conflito.department}`
-                          : undefined
+                          : slot.almoco
+                            ? MSG_ALMOCO_SALA_VERDE
+                            : undefined
                       }
                     >
-                      {slot.conflito ? `${slot.value} (Ocupado)` : slot.value}
+                      {slot.conflito
+                        ? `${slot.value} (Ocupado)`
+                        : slot.almoco
+                          ? `${slot.value} (Almoço)`
+                          : slot.value}
                     </option>
                   ))}
               </select>

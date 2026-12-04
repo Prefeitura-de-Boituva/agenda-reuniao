@@ -47,6 +47,14 @@
               {
                 "name": "SEC_PLANEJAMENTO_URBANO",
                 "value": "Secretaria Municipal Planejamento Urbano e Habitação"
+              },
+              {
+                "name": "DIVIDA_ATIVA",
+                "value": "Dívida Ativa"
+              },
+              {
+                "name": "COMITE",
+                "value": "Comitê"
               }
             ]
           },
@@ -200,8 +208,8 @@
             "agendamento": {
               "checks": [
                 {
-                  "expression": "\"departamento\" IN ('Chefia de Gabinete', 'Secretaria Municipal Governo e Planejamento Estratégico', 'Secretaria Municipal de Assuntos Jurídicos', 'Secretaria Municipal Administração, Gestão e Equipe Públicos', 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças', 'Secretaria Municipal Turismo, Juventude e Empreendedorismo', 'Secretaria Municipal Obras Públicas', 'Secretaria Municipal Planejamento Urbano e Habitação')",
-                  "name": "agendamento_departamento_check_86dea612",
+                  "expression": "\"departamento\" IN ('Chefia de Gabinete', 'Secretaria Municipal Governo e Planejamento Estratégico', 'Secretaria Municipal de Assuntos Jurídicos', 'Secretaria Municipal Administração, Gestão e Equipe Públicos', 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças', 'Secretaria Municipal Turismo, Juventude e Empreendedorismo', 'Secretaria Municipal Obras Públicas', 'Secretaria Municipal Planejamento Urbano e Habitação', 'Dívida Ativa', 'Comitê')",
+                  "name": "agendamento_departamento_check_b8430444",
                   "prefix": "agendamento_departamento_check"
                 },
                 {
@@ -308,7 +316,9 @@
                 "Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças",
                 "Secretaria Municipal Turismo, Juventude e Empreendedorismo",
                 "Secretaria Municipal Obras Públicas",
-                "Secretaria Municipal Planejamento Urbano e Habitação"
+                "Secretaria Municipal Planejamento Urbano e Habitação",
+                "Dívida Ativa",
+                "Comitê"
               ]
             },
             "Sala": {
@@ -325,7 +335,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "eeb525f4604698103fccffc85c1f42d4cd7567d0df1a75d4bcdb2b7b7ad264f9"
+    "storageHash": "803a9a0f3a939df625987fc8f89872ced4562df6549ac8009e51eb61cbe5baa2"
   },
   "execution": {
     "executionHash": "43bf20e8bf58a8241ae2535c17f7a6fa8337ffdd5c26007207045c984cb37131",

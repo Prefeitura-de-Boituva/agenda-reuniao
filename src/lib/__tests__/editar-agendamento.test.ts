@@ -243,4 +243,62 @@ describe("PUT /api/agendamentos/[id]", () => {
       expect(json.error).toBe("Horário já passou no dia atual.");
     });
   });
+
+  describe("400 – almoço da Sala Verde 11h–14h (#86)", () => {
+    const MSG =
+      "Indisponível para agendamento: a Sala Verde não está disponível entre 11h e 14h devido ao horário de almoço.";
+
+    beforeEach(() => {
+      // A sala vem do banco no PUT (é imutável na edição).
+      _store[0].sala = "Sala Verde";
+    });
+
+    it("bloqueia remarcar para dentro do almoço", async () => {
+      const { status, json } = await put({
+        ...corpoValido,
+        horaInicio: "12:00",
+        horaFim: "13:00",
+      });
+
+      expect(status).toBe(400);
+      expect(json.error).toBe(MSG);
+      expect(_store[0].horaInicio).toBe("10:00"); // nada gravado
+    });
+
+    it("bloqueia remarcar que invade o almoço pelo fim", async () => {
+      const { status } = await put({
+        ...corpoValido,
+        horaInicio: "10:30",
+        horaFim: "12:00",
+      });
+      expect(status).toBe(400);
+    });
+
+    it("permite remarcar para terminar exatamente às 11:00", async () => {
+      const { status } = await put({
+        ...corpoValido,
+        horaInicio: "10:00",
+        horaFim: "11:00",
+      });
+      expect(status).toBe(200);
+    });
+
+    it("permite remarcar para começar exatamente às 14:00", async () => {
+      const { status } = await put({
+        ...corpoValido,
+        horaInicio: "14:00",
+        horaFim: "15:00",
+      });
+      expect(status).toBe(200);
+    });
+  });
+
+  describe("200 – departamentos novos (#86)", () => {
+    it.each(["Dívida Ativa", "Comitê"])("aceita %s na edição", async (departamento) => {
+      const { status } = await put({ ...corpoValido, departamento });
+
+      expect(status).toBe(200);
+      expect(_store[0].departamento).toBe(departamento);
+    });
+  });
 });
