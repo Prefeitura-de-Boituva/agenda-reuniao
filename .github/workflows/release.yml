@@ -141,4 +141,4 @@ jobs:
                   --generate-notes)
           [ -n "$PREV" ] && args+=(--notes-start-tag "$PREV")
           gh "${args[@]}"
-          gh release view "$VERSION" --json tagName,targetCommitUrl,url
+          gh release view "$VERSION" --json tagName,targetCommitish,url
