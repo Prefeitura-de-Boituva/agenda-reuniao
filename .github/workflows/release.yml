@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - ci-release-dryrun # TEMPORÁRIO: ensaio sem publicar; remover antes do merge
   workflow_dispatch:
     inputs:
       dry_run:
