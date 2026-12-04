@@ -20,11 +20,11 @@ services:
     # Tag por commit permite rollback: TAG=<sha> docker compose ... up -d --build
     image: agenda-reuniao:${TAG:-latest}
     ports:
-      - "${APP_PORT:-3001}:3000"
+      - "${APP_PORT:-3001}:${APP_PORT:-3001}"
     environment:
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
-      PORT: "3000"
+      PORT: ${APP_PORT:-3001}
       HOSTNAME: "0.0.0.0"
       TZ: America/Sao_Paulo
       DATABASE_URL: ${DATABASE_URL:?Defina DATABASE_URL (connection string pooled do Neon)}
@@ -40,7 +40,7 @@ services:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        - "fetch('http://127.0.0.1:${APP_PORT:-3001}/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 30s
       timeout: 5s
       retries: 3
