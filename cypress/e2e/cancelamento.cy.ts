@@ -160,8 +160,10 @@ describe("Cancelamento de agendamento — DELETE /api/agendamentos/[id]", () => 
         departamento: DEPARTAMENTO,
         sala: SALA,
         data: dataISO,
-        horaInicio: "11:00",
-        horaFim: "12:00",
+        // Fora do almoço da Verde (11h–14h, #86): aqui importa a senha ausente,
+        // não a regra de horário.
+        horaInicio: "09:00",
+        horaFim: "10:00",
       },
       failOnStatusCode: false,
     }).then((res) => {
@@ -169,7 +171,8 @@ describe("Cancelamento de agendamento — DELETE /api/agendamentos/[id]", () => 
       expect(res.body.error).to.eq("A senha deve ter ao menos 4 caracteres.");
     });
 
-    semearAgendamento("Teste Criacao Com Senha", "13:00", "14:00", dataISO);
+    // 15:00 em diante: 13:00–14:00 esbarria no almoço da Sala Verde (#86).
+    semearAgendamento("Teste Criacao Com Senha", "15:00", "16:00", dataISO);
 
     cy.request(`/api/agendamentos?sala=${encodeURIComponent(SALA)}&data=${dataISO}`).then(
       (res) => {
@@ -214,7 +217,7 @@ describe("Cancelamento de agendamento — DELETE /api/agendamentos/[id]", () => 
 
     cy.intercept("DELETE", "/api/agendamentos/*").as("cancelar");
 
-    abrirGradeNaData(nome);
+    abrirGradeNaData(dataISO);
     abrirModalDeCancelamento(nome);
 
     // Maiúsculas: valida que a comparação no servidor normaliza a senha.

@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'eeb525f4604698103fccffc85c1f42d4cd7567d0df1a75d4bcdb2b7b7ad264f9'>;
+  StorageHashBase<'803a9a0f3a939df625987fc8f89872ced4562df6549ac8009e51eb61cbe5baa2'>;
 export type ExecutionHash =
   ExecutionHashBase<'43bf20e8bf58a8241ae2535c17f7a6fa8337ffdd5c26007207045c984cb37131'>;
 export type ProfileHash =
@@ -253,7 +253,9 @@ export type FieldOutputTypes = {
         | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
         | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
         | 'Secretaria Municipal Obras Públicas'
-        | 'Secretaria Municipal Planejamento Urbano e Habitação';
+        | 'Secretaria Municipal Planejamento Urbano e Habitação'
+        | 'Dívida Ativa'
+        | 'Comitê';
       readonly sala: 'Sala Azul' | 'Sala Verde' | 'Sala Amarela';
       readonly data: CodecTypes['pg/date-string@1']['output'];
       readonly horaInicio: Varchar<5>;
@@ -276,7 +278,9 @@ export type FieldInputTypes = {
         | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
         | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
         | 'Secretaria Municipal Obras Públicas'
-        | 'Secretaria Municipal Planejamento Urbano e Habitação';
+        | 'Secretaria Municipal Planejamento Urbano e Habitação'
+        | 'Dívida Ativa'
+        | 'Comitê';
       readonly sala: 'Sala Azul' | 'Sala Verde' | 'Sala Amarela';
       readonly data: CodecTypes['pg/date-string@1']['input'];
       readonly horaInicio: CodecTypes['sql/varchar@1']['input'];
@@ -300,7 +304,9 @@ export type StorageColumnTypes = {
         | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
         | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
         | 'Secretaria Municipal Obras Públicas'
-        | 'Secretaria Municipal Planejamento Urbano e Habitação';
+        | 'Secretaria Municipal Planejamento Urbano e Habitação'
+        | 'Dívida Ativa'
+        | 'Comitê';
       readonly horaFim: Varchar<5>;
       readonly horaInicio: Varchar<5>;
       readonly id: CodecTypes['pg/text@1']['output'];
@@ -323,7 +329,9 @@ export type StorageColumnInputTypes = {
         | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
         | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
         | 'Secretaria Municipal Obras Públicas'
-        | 'Secretaria Municipal Planejamento Urbano e Habitação';
+        | 'Secretaria Municipal Planejamento Urbano e Habitação'
+        | 'Dívida Ativa'
+        | 'Comitê';
       readonly horaFim: CodecTypes['sql/varchar@1']['input'];
       readonly horaInicio: CodecTypes['sql/varchar@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
@@ -345,7 +353,9 @@ export namespace Models {
       | 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças'
       | 'Secretaria Municipal Turismo, Juventude e Empreendedorismo'
       | 'Secretaria Municipal Obras Públicas'
-      | 'Secretaria Municipal Planejamento Urbano e Habitação';
+      | 'Secretaria Municipal Planejamento Urbano e Habitação'
+      | 'Dívida Ativa'
+      | 'Comitê';
     sala: 'Sala Azul' | 'Sala Verde' | 'Sala Amarela';
     data: CodecTypes['pg/date-string@1']['output'];
     horaInicio: Varchar<5>;
@@ -449,6 +459,8 @@ type ContractBase = Omit<
                 'Secretaria Municipal Turismo, Juventude e Empreendedorismo',
                 'Secretaria Municipal Obras Públicas',
                 'Secretaria Municipal Planejamento Urbano e Habitação',
+                'Dívida Ativa',
+                'Comitê',
               ];
             };
             readonly Sala: {
@@ -576,6 +588,8 @@ type ContractBase = Omit<
                 readonly name: 'SEC_PLANEJAMENTO_URBANO';
                 readonly value: 'Secretaria Municipal Planejamento Urbano e Habitação';
               },
+              { readonly name: 'DIVIDA_ATIVA'; readonly value: 'Dívida Ativa' },
+              { readonly name: 'COMITE'; readonly value: 'Comitê' },
             ];
           };
           readonly Sala: {

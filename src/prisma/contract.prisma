@@ -10,6 +10,8 @@ enum Departamento {
   SEC_TURISMO = "Secretaria Municipal Turismo, Juventude e Empreendedorismo"
   SEC_OBRAS_PUBLICAS = "Secretaria Municipal Obras Públicas"
   SEC_PLANEJAMENTO_URBANO = "Secretaria Municipal Planejamento Urbano e Habitação"
+  DIVIDA_ATIVA = "Dívida Ativa"
+  COMITE = "Comitê"
 }
 
 enum Sala {

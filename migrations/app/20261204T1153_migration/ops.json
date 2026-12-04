@@ -1,0 +1,86 @@
+[
+  {
+    "id": "dropCheckConstraint.agendamento.agendamento_departamento_check_86dea612",
+    "label": "Drop check constraint \"agendamento_departamento_check_86dea612\" on \"agendamento\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "agendamento_departamento_check_86dea612",
+        "table": "agendamento"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"agendamento_departamento_check_86dea612\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agendamento_departamento_check_86dea612",
+          "public",
+          "\"public\".\"agendamento\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"agendamento_departamento_check_86dea612\"",
+        "sql": "ALTER TABLE \"public\".\"agendamento\" DROP CONSTRAINT \"agendamento_departamento_check_86dea612\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"agendamento_departamento_check_86dea612\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agendamento_departamento_check_86dea612",
+          "public",
+          "\"public\".\"agendamento\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.agendamento.agendamento_departamento_check_b8430444",
+    "label": "Add check constraint \"agendamento_departamento_check_b8430444\" on \"agendamento\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "agendamento_departamento_check_b8430444",
+        "table": "agendamento"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"agendamento_departamento_check_b8430444\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agendamento_departamento_check_b8430444",
+          "public",
+          "\"public\".\"agendamento\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"agendamento_departamento_check_b8430444\"",
+        "sql": "ALTER TABLE \"public\".\"agendamento\" ADD CONSTRAINT \"agendamento_departamento_check_b8430444\" CHECK (\"departamento\" IN ('Chefia de Gabinete', 'Secretaria Municipal Governo e Planejamento Estratégico', 'Secretaria Municipal de Assuntos Jurídicos', 'Secretaria Municipal Administração, Gestão e Equipe Públicos', 'Secretaria Municipal Fazenda, Desenvolvimento Econômico e Finanças', 'Secretaria Municipal Turismo, Juventude e Empreendedorismo', 'Secretaria Municipal Obras Públicas', 'Secretaria Municipal Planejamento Urbano e Habitação', 'Dívida Ativa', 'Comitê'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"agendamento_departamento_check_b8430444\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "agendamento_departamento_check_b8430444",
+          "public",
+          "\"public\".\"agendamento\""
+        ]
+      }
+    ]
+  }
+]
