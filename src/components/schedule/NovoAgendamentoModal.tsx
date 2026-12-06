@@ -8,7 +8,7 @@ import {
   Input,
   Button,
 } from "@/components/ui";
-import { DEPARTAMENTOS } from "@/lib/agendamentoOpcoes";
+import { DepartamentoCombobox } from "./DepartamentoCombobox";
 import { fetchBookings } from "@/lib/bookings";
 import { ROOMS } from "@/lib/rooms";
 import {
@@ -311,22 +311,12 @@ export function NovoAgendamentoModal({
             <Input label="Nome" value={nome} onChange={(e) => setNome(e.target.value)} required />
 
             <div>
-              <label htmlFor="departamento-select" className="text-caption font-medium text-neutral-700">
-                Departamento
-              </label>
-              <select
+              <DepartamentoCombobox
                 id="departamento-select"
-                className="flex h-10 w-full rounded-lg border bg-white px-3 text-body text-neutral-900 focus:outline-none focus:ring-2 focus:border-primary focus:ring-primary-100"
                 value={departamento}
-                onChange={(e) => setDepartamento(e.target.value)}
-              >
-                <option value="" disabled hidden>Selecione o departamento</option>
-                {DEPARTAMENTOS.map((op) => (
-                  <option key={op} value={op}>
-                    {op}
-                  </option>
-                ))}
-              </select>
+                onChange={setDepartamento}
+                required
+              />
             </div>
 
             <Input
