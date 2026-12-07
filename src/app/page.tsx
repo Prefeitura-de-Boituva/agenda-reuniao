@@ -18,16 +18,22 @@ const SALA_BY_ROOM_ID: Record<string, string> = Object.fromEntries(
 
 interface StatCardProps {
   label: string;
+  mobileLabel: string;
   value: string;
   detail: string;
 }
 
-function StatCard({ label, value, detail }: StatCardProps) {
+function StatCard({ label, mobileLabel, value, detail }: StatCardProps) {
   return (
-    <div className="rounded-xl bg-white p-5 shadow-card border border-neutral-200">
-      <h2 className="text-h4 font-semibold text-neutral-900 mb-1">{label}</h2>
-      <p className="text-h1 font-bold text-primary">{value}</p>
-      <p className="mt-1 text-xs text-neutral-600">{detail}</p>
+    <div className="rounded-xl bg-white p-3 sm:p-5 shadow-card border border-neutral-200 min-w-0">
+      <h2 className="text-tiny sm:text-h4 font-semibold text-neutral-700 sm:text-neutral-900 mb-0.5 sm:mb-1 truncate">
+        <span className="sm:hidden">{mobileLabel}</span>
+        <span className="hidden sm:inline">{label}</span>
+      </h2>
+      <p className="text-h3 sm:text-h1 font-bold text-primary tabular-nums leading-tight">
+        {value}
+      </p>
+      <p className="mt-1 hidden text-xs text-neutral-600 sm:block">{detail}</p>
     </div>
   );
 }
@@ -58,32 +64,38 @@ export default function Home() {
     : "Carregando dados do dia...";
   const erroDetail = "Não foi possível carregar os dados das salas.";
   const detailSemDados = erro ? erroDetail : loadingDetail;
+  const gradeHref = selectedDate
+    ? `/grade?date=${selectedDate}&room=${selectedRoomId}`
+    : "/grade";
 
   return (
-    <div className="flex flex-col gap-8 py-8">
-      <section className="flex flex-col gap-2">
-        <h1 className="text-h2 font-bold text-neutral-900 flex items-center gap-2">
+    <div className="flex flex-col gap-4 py-1 sm:gap-7 sm:py-4">
+      <section className="flex flex-col gap-1 sm:gap-2">
+        <h1 className="text-h4 sm:text-h2 font-bold text-neutral-900 flex items-center gap-2">
           <BrandLogo />
           Agenda de Reuniões
         </h1>
-        <p className="text-body text-neutral-600">
+        <p className="text-caption sm:text-body text-neutral-600">
           Gerencie as salas e horários de reunião da Prefeitura de Boituva.
         </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid grid-cols-3 gap-2 sm:gap-4" aria-label="Resumo do dia">
         <StatCard
           label="Salas de Reunião"
+          mobileLabel="Salas"
           value={String(stats.roomCount)}
           detail={ROOMS.map((room) => room.name).join(", ")}
         />
         <StatCard
           label="Reuniões Hoje"
+          mobileLabel="Reuniões"
           value={semDados ? "—" : String(stats.totalBookings)}
           detail={semDados ? detailSemDados : `${selectedSala}: ${roomStat?.bookingCount ?? 0}`}
         />
         <StatCard
           label="Horários Ocupados"
+          mobileLabel="Ocupados"
           value={semDados ? "—" : String(stats.totalOccupiedSlots)}
           detail={
             semDados
@@ -93,31 +105,28 @@ export default function Home() {
         />
       </section>
 
-      <SalaTabs
-        selectedSala={selectedSala}
-        onSelect={(sala) => {
-          const room = ROOMS.find((r) => r.name === sala);
-          if (room) setSelectedRoomId(room.id);
-        }}
-        className="mb-4"
-      />
-      <div className="flex flex-wrap items-end gap-4">
-        <DateSelector
-          selectedDate={selectedDate}
-          todayISO={hoje}
-          onDateChange={setEscolha}
-          className="flex-1"
+      <div className="flex flex-col gap-3 sm:gap-4">
+        <SalaTabs
+          selectedSala={selectedSala}
+          onSelect={(sala) => {
+            const room = ROOMS.find((r) => r.name === sala);
+            if (room) setSelectedRoomId(room.id);
+          }}
         />
-        <Link
-          href={
-            selectedDate
-              ? `/grade?date=${selectedDate}&room=${selectedRoomId}`
-              : "/grade"
-          }
-          className={buttonClasses({ variant: "primary", size: "md" })}
-        >
-          Ver na Grade de Horários
-        </Link>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4">
+          <DateSelector
+            selectedDate={selectedDate}
+            todayISO={hoje}
+            onDateChange={setEscolha}
+            className="flex-1"
+          />
+          <Link
+            href={gradeHref}
+            className={`${buttonClasses({ variant: "primary", size: "md" })} w-full sm:w-auto`}
+          >
+            Ver na Grade de Horários
+          </Link>
+        </div>
       </div>
 
       <Agenda
@@ -125,6 +134,7 @@ export default function Home() {
         bookings={bookingsByRoom[selectedRoomId] ?? []}
         isLoading={!isReady}
         hasError={erro}
+        gradeHref={gradeHref}
       />
     </div>
   );

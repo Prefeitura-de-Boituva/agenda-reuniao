@@ -156,4 +156,97 @@ export function buildRoomSchedule(
   return { roomId: room.id, roomName: room.name, dates, slotsByDate };
 }
 
+export type MobileTimelineItem =
+  | {
+      kind: "booked";
+      id: string;
+      startTime: string;
+      endTime: string;
+      durationMinutes: number;
+      booking: Booking;
+    }
+  | {
+      kind: "lunch";
+      id: string;
+      startTime: string;
+      endTime: string;
+    }
+  | {
+      kind: "available";
+      id: string;
+      startTime: string;
+      endTime: string;
+      slot: TimeSlot;
+    };
+
+function toMinutes(time: string): number {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+}
+
+export function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rem = minutes % 60;
+  return rem === 0 ? `${hours}h` : `${hours}h${String(rem).padStart(2, "0")}`;
+}
+
+/**
+ * Agrupa os slots de 30 min de um dia para exibição mobile:
+ * - Reuniões multi-slot viram 1 bloco contínuo com início, fim e duração.
+ * - Faixa de almoço da Sala Verde (11h–14h) vira 1 bloco informativo único.
+ * - Slots disponíveis continuam individuais para agendamento com 1 toque.
+ */
+export function buildMobileTimelineItems(
+  roomName: string,
+  slots: TimeSlot[]
+): MobileTimelineItem[] {
+  const items: MobileTimelineItem[] = [];
+  const seenBookings = new Set<string>();
+
+  for (const slot of slots) {
+    if (slot.status === "booked" && slot.booking) {
+      if (seenBookings.has(slot.booking.id)) continue;
+      seenBookings.add(slot.booking.id);
+      items.push({
+        kind: "booked",
+        id: `booking-${slot.booking.id}`,
+        startTime: slot.booking.startTime,
+        endTime: slot.booking.endTime,
+        durationMinutes: Math.max(
+          SLOT_MINUTES,
+          toMinutes(slot.booking.endTime) - toMinutes(slot.booking.startTime)
+        ),
+        booking: slot.booking,
+      });
+      continue;
+    }
+
+    if (getErroAlmocoSalaVerde(roomName, slot.startTime, slot.endTime) !== null) {
+      const prev = items[items.length - 1];
+      if (prev && prev.kind === "lunch" && prev.endTime === slot.startTime) {
+        prev.endTime = slot.endTime;
+      } else {
+        items.push({
+          kind: "lunch",
+          id: `lunch-${slot.startTime}`,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+        });
+      }
+      continue;
+    }
+
+    items.push({
+      kind: "available",
+      id: `slot-${slot.startTime}`,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      slot,
+    });
+  }
+
+  return items;
+}
+
 export type { RoomSchedule, TimeSlot };

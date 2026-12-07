@@ -3,7 +3,9 @@ import {
   CLOSING_HOUR,
   OPENING_HOUR,
   SLOT_MINUTES,
+  buildMobileTimelineItems,
   findBookingConflict,
+  formatDuration,
   generateTimeSlots,
   getBookingStatus,
   getErroAlmocoSalaVerde,
@@ -174,5 +176,65 @@ describe("getErroAlmocoSalaVerde (#86)", () => {
 
   it.each(["Sala Azul", "Sala Amarela"])("não se aplica à %s", (sala) => {
     expect(getErroAlmocoSalaVerde(sala, "12:00", "13:00")).toBeNull();
+  });
+});
+
+describe("formatDuration", () => {
+  it("formata durações em minutos e horas", () => {
+    expect(formatDuration(30)).toBe("30 min");
+    expect(formatDuration(60)).toBe("1h");
+    expect(formatDuration(90)).toBe("1h30");
+    expect(formatDuration(120)).toBe("2h");
+  });
+});
+
+describe("buildMobileTimelineItems", () => {
+  it("agrupa reservas multi-slot em 1 bloco contínuo e consolida o almoço da Sala Verde", () => {
+    const reserva: Booking = {
+      id: "b-longa",
+      roomId: "sala-verde",
+      date: "2026-12-08",
+      name: "Planejamento",
+      department: "SGPE - Secretaria Municipal de Governo e Planejamento Estratégico",
+      startTime: "09:00",
+      endTime: "11:00",
+    };
+
+    const daySlots = slots.map((s) => ({
+      ...s,
+      ...getBookingStatus("2026-12-08", s.startTime, s.endTime, [reserva]),
+    }));
+
+    const items = buildMobileTimelineItems("Sala Verde", daySlots);
+
+    const bookedItems = items.filter((i) => i.kind === "booked");
+    expect(bookedItems).toHaveLength(1);
+    expect(bookedItems[0]).toMatchObject({
+      startTime: "09:00",
+      endTime: "11:00",
+      durationMinutes: 120,
+    });
+
+    const lunchItems = items.filter((i) => i.kind === "lunch");
+    expect(lunchItems).toHaveLength(1);
+    expect(lunchItems[0]).toMatchObject({
+      startTime: "11:00",
+      endTime: "14:00",
+    });
+
+    // 08:00, 08:30 (2) + 14:00..16:30 (6) = 8 slots disponíveis
+    const availableItems = items.filter((i) => i.kind === "available");
+    expect(availableItems).toHaveLength(8);
+  });
+
+  it("não cria bloco de almoço na Sala Amarela", () => {
+    const daySlots = slots.map((s) => ({
+      ...s,
+      status: "available" as const,
+    }));
+
+    const items = buildMobileTimelineItems("Sala Amarela", daySlots);
+    expect(items.filter((i) => i.kind === "lunch")).toHaveLength(0);
+    expect(items.filter((i) => i.kind === "available")).toHaveLength(18);
   });
 });

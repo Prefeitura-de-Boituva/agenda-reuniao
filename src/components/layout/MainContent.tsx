@@ -1,4 +1,7 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 export interface MainContentProps {
@@ -7,14 +10,18 @@ export interface MainContentProps {
 }
 
 export function MainContent({ children, className }: MainContentProps) {
+  const pathname = usePathname();
+
   return (
     <main
       className={cn(
-        "mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8",
+        "mx-auto w-full max-w-7xl flex-1 px-3.5 pt-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-8 lg:px-8",
         className
       )}
     >
-      {children}
+      <div key={pathname} className="animate-page-enter">
+        {children}
+      </div>
     </main>
   );
 }
