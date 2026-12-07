@@ -841,13 +841,17 @@ export function ScheduleGrid({
           booking={editTarget}
           existingBookings={bookings[editTarget.date] ?? []}
           externalError={editError}
-          onSave={async (booking) => {
+          onSave={async (booking, credencial) => {
+            // A edição é gravada no banco antes de atualizar a grade: sem isso a
+            // reserva editada só existia no navegador de quem editou e a tela
+            // inicial continuava contando o horário antigo.
             try {
               await editarAgendamento(booking.id, {
                 nome: booking.name,
                 departamento: booking.department,
                 horaInicio: booking.startTime,
                 horaFim: booking.endTime,
+                senha: credencial,
               });
             } catch (err) {
               if (!(err instanceof ApiError && err.status === 404)) {

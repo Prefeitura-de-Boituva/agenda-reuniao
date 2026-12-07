@@ -43,7 +43,7 @@ export interface EditarAgendamentoModalProps {
   initialStartTime?: string;
   booking?: Booking;
   existingBookings: Booking[];
-  onSave: (booking: Booking) => void | Promise<void>;
+  onSave: (booking: Booking, credencial: string) => void | Promise<void>;
   onClose: () => void;
   externalError?: string | null;
 }
@@ -76,6 +76,10 @@ export function EditarAgendamentoModal({
   });
   const [durationBlocks, setDurationBlocks] = useState(initialBlocks);
   const [saving, setSaving] = useState(false);
+  // Issue #95: a edição exige a credencial da reserva (senha, ou o departamento
+  // cadastrado nas reservas legadas sem hash). Na criação não há credencial.
+  const [credencial, setCredencial] = useState("");
+  const exigeCredencial = mode === "edit";
 
   const startIndex = slots.findIndex((s) => s.startTime === startTime);
   const maxBlocks = slots.length - startIndex;
@@ -109,6 +113,7 @@ export function EditarAgendamentoModal({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (exigeCredencial && credencial.trim() === "") return;
     if (conflict || slotError || almocoError || pastError || saving) return;
     const base =
       booking ??
@@ -119,7 +124,7 @@ export function EditarAgendamentoModal({
       } as Booking);
     setSaving(true);
     try {
-      await onSave({ ...base, name, department, startTime, endTime });
+      await onSave({ ...base, name, department, startTime, endTime }, credencial.trim());
     } finally {
       setSaving(false);
     }
@@ -189,6 +194,16 @@ export function EditarAgendamentoModal({
             <p className="text-tiny text-neutral-600 tabular-nums">
               Novo horário: {startTime} – {endTime}
             </p>
+            {exigeCredencial && (
+              <Input
+                label="Senha para editar"
+                value={credencial}
+                onChange={(e) => setCredencial(e.target.value)}
+                maxLength={64}
+                autoComplete="off"
+                helperText="Reservas antigas, criadas antes da senha, autorizam a edição informando o departamento cadastrado."
+              />
+            )}
             {conflict && (
               <p className="text-tiny font-medium text-danger-700" role="alert">
                 Conflito de horário com o agendamento de {conflict.name} das {conflict.startTime}{" "}
@@ -229,7 +244,12 @@ export function EditarAgendamentoModal({
             <Button
               type="submit"
               disabled={
-                saving || !!conflict || slotError !== null || !!almocoError || pastError !== null
+                saving ||
+                !!conflict ||
+                slotError !== null ||
+                !!almocoError ||
+                pastError !== null ||
+                (exigeCredencial && credencial.trim() === "")
               }
               className="w-full sm:w-auto"
             >

@@ -51,6 +51,11 @@ export interface DadosEdicao {
   departamento: string;
   horaInicio: string;
   horaFim: string;
+  /**
+   * Credencial da reserva (issue #95): senha nas reservas criadas com hash,
+   * departamento cadastrado nas legadas — mesma regra do cancelamento.
+   */
+  senha: string;
 }
 
 /** Sala e data não são editáveis: a API mantém os valores gravados. */

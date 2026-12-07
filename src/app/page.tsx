@@ -424,13 +424,14 @@ export default function Home() {
           booking={editTarget}
           existingBookings={bookingsByRoomDate[editTarget.roomId]?.[editTarget.date] ?? []}
           externalError={editError}
-          onSave={async (booking) => {
+          onSave={async (booking, credencial) => {
             try {
               await editarAgendamento(booking.id, {
                 nome: booking.name,
                 departamento: booking.department,
                 horaInicio: booking.startTime,
                 horaFim: booking.endTime,
+                senha: credencial,
               });
             } catch (err) {
               if (!(err instanceof ApiError && err.status === 404)) {
