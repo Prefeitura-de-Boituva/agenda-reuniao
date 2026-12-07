@@ -1,23 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Booking } from "@/types/schedule";
-import { fetchBookings } from "./bookings";
+import {
+  agendamentosKeys,
+  removeBookingFromList,
+  upsertBookingInList,
+  useWeekBookingsQuery,
+} from "./queries/agendamentos";
 import { ROOMS } from "./rooms";
 import { computeDayStats, type DayStats } from "./stats";
+
+const ALL_ROOM_IDS = ROOMS.map((room) => room.id);
 
 export interface DayData {
   bookingsByRoom: Record<string, Booking[]>;
   stats: DayStats;
-  /** `false` enquanto os agendamentos carregados ainda são de outra data. */
+  /** `false` enquanto os agendamentos carregados ainda não estão disponíveis. */
   isReady: boolean;
   /** `true` quando a busca do dia falhou: os blocos não podem mostrar zero. */
   erro: boolean;
   /** Reexecuta a busca do dia atual (ex.: após erro de rede). */
   retry: () => void;
-  /** Mescla uma reserva criada/editada no estado local quando pertence ao dia ativo. */
+  /** Mescla uma reserva criada/editada no cache global. */
   mergeBooking: (booking: Booking) => void;
-  /** Remove uma reserva cancelada do estado local imediatamente. */
+  /** Remove uma reserva cancelada do cache global imediatamente. */
   removeBooking: (bookingId: string, roomId: string) => void;
 }
 
@@ -33,201 +41,104 @@ export interface WeekBookingsData {
 
 /**
  * Busca os agendamentos de toda a semana útil (`weekDates`) para todas as salas
- * ativas de uma vez: alimenta as bolinhas de ocupação do `WeekDayStrip` na Home
- * e torna a troca entre dias da mesma semana instantânea.
+ * ativas via TanStack Query: alimenta as bolinhas de ocupação do `WeekDayStrip`
+ * na Home e compartilha cache com `/grade` e o modal de agendamento.
  */
 export function useWeekBookings(weekDates: string[]): WeekBookingsData {
-  const weekKey = weekDates.join(",");
-  const [state, setState] = useState<{
-    weekKey: string;
-    bookingsByRoomDate: Record<string, Record<string, Booking[]>>;
-    erro: boolean;
-  }>({ weekKey: "", bookingsByRoomDate: {}, erro: false });
-  const [reloadToken, setReloadToken] = useState(0);
-
-  useEffect(() => {
-    if (!weekKey) return;
-    const dates = weekKey.split(",");
-    let cancelled = false;
-
-    Promise.all(
-      ROOMS.map(async (room) => {
-        const byDate = await fetchBookings(room.id, dates);
-        const sortedByDate: Record<string, Booking[]> = {};
-        for (const d of dates) {
-          sortedByDate[d] = [...(byDate[d] ?? [])].sort((a, b) =>
-            a.startTime.localeCompare(b.startTime)
-          );
-        }
-        return [room.id, sortedByDate] as const;
-      })
-    )
-      .then((entries) => {
-        if (cancelled) return;
-        setState({
-          weekKey,
-          bookingsByRoomDate: Object.fromEntries(entries),
-          erro: false,
-        });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setState({ weekKey, bookingsByRoomDate: {}, erro: true });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [weekKey, reloadToken]);
+  const queryClient = useQueryClient();
+  const { bookingsByRoomDate, isReady, isError, refetch } = useWeekBookingsQuery(
+    ALL_ROOM_IDS,
+    weekDates
+  );
 
   const retry = useCallback(() => {
-    setState((prev) => ({ ...prev, weekKey: "", erro: false }));
-    setReloadToken((n) => n + 1);
-  }, []);
+    void refetch();
+  }, [refetch]);
 
-  const mergeBooking = useCallback((booking: Booking) => {
-    setState((prev) => {
-      const roomDates = prev.bookingsByRoomDate[booking.roomId] ?? {};
-      const dayList = (roomDates[booking.date] ?? []).filter(
-        (item) => item.id !== booking.id
+  const mergeBooking = useCallback(
+    (booking: Booking) => {
+      const key = agendamentosKeys.byRoomDate(booking.roomId, booking.date);
+      queryClient.setQueryData<Booking[]>(key, (old) =>
+        upsertBookingInList(old, booking)
       );
-      const nextList = [...dayList, booking].sort((a, b) =>
-        a.startTime.localeCompare(b.startTime)
+    },
+    [queryClient]
+  );
+
+  const removeBooking = useCallback(
+    (bookingId: string, roomId: string, date: string) => {
+      const key = agendamentosKeys.byRoomDate(roomId, date);
+      queryClient.setQueryData<Booking[]>(key, (old) =>
+        removeBookingFromList(old, bookingId)
       );
-      return {
-        ...prev,
-        bookingsByRoomDate: {
-          ...prev.bookingsByRoomDate,
-          [booking.roomId]: {
-            ...roomDates,
-            [booking.date]: nextList,
-          },
-        },
-      };
-    });
-  }, []);
+    },
+    [queryClient]
+  );
 
-  const removeBooking = useCallback((bookingId: string, roomId: string, date: string) => {
-    setState((prev) => {
-      const roomDates = prev.bookingsByRoomDate[roomId];
-      if (!roomDates || !roomDates[date]) return prev;
-      return {
-        ...prev,
-        bookingsByRoomDate: {
-          ...prev.bookingsByRoomDate,
-          [roomId]: {
-            ...roomDates,
-            [date]: roomDates[date].filter((item) => item.id !== bookingId),
-          },
-        },
-      };
-    });
-  }, []);
-
-  return useMemo(() => {
-    const isReady = Boolean(weekKey) && state.weekKey === weekKey;
-    const erro = isReady && state.erro;
-    const bookingsByRoomDate = isReady && !state.erro ? state.bookingsByRoomDate : {};
-    return {
+  return useMemo(
+    () => ({
       bookingsByRoomDate,
       isReady,
-      erro,
+      erro: isError,
       retry,
       mergeBooking,
       removeBooking,
-    };
-  }, [weekKey, state, retry, mergeBooking, removeBooking]);
+    }),
+    [bookingsByRoomDate, isReady, isError, retry, mergeBooking, removeBooking]
+  );
 }
 
 /**
  * Busca os agendamentos de uma única data para todas as salas ativas.
  */
 export function useDayBookings(date: string): DayData {
-  const [day, setDay] = useState<{
-    date: string | null;
-    bookingsByRoom: Record<string, Booking[]>;
-    erro: boolean;
-  }>({ date: null, bookingsByRoom: {}, erro: false });
-  const [reloadToken, setReloadToken] = useState(0);
-
-  useEffect(() => {
-    if (!date) return;
-    let cancelled = false;
-    Promise.all(
-      ROOMS.map(async (room) => ({
-        roomId: room.id,
-        bookings: ((await fetchBookings(room.id, [date]))[date] ?? []).sort((a, b) =>
-          a.startTime.localeCompare(b.startTime)
-        ),
-      }))
-    )
-      .then((entries) => {
-        if (cancelled) return;
-        setDay({
-          date,
-          bookingsByRoom: Object.fromEntries(entries.map((e) => [e.roomId, e.bookings])),
-          erro: false,
-        });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setDay({ date, bookingsByRoom: {}, erro: true });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [date, reloadToken]);
+  const queryClient = useQueryClient();
+  const dates = useMemo(() => (date ? [date] : []), [date]);
+  const { bookingsByRoomDate, isReady, isError, refetch } = useWeekBookingsQuery(
+    ALL_ROOM_IDS,
+    dates
+  );
 
   const retry = useCallback(() => {
-    setDay((prev) => ({ ...prev, date: null, erro: false }));
-    setReloadToken((n) => n + 1);
-  }, []);
+    void refetch();
+  }, [refetch]);
 
-  const mergeBooking = useCallback((booking: Booking) => {
-    setDay((prev) => {
-      if (prev.date !== booking.date) return prev;
-      const roomList = (prev.bookingsByRoom[booking.roomId] ?? []).filter(
-        (item) => item.id !== booking.id
+  const mergeBooking = useCallback(
+    (booking: Booking) => {
+      const key = agendamentosKeys.byRoomDate(booking.roomId, booking.date);
+      queryClient.setQueryData<Booking[]>(key, (old) =>
+        upsertBookingInList(old, booking)
       );
-      const nextList = [...roomList, booking].sort((a, b) =>
-        a.startTime.localeCompare(b.startTime)
-      );
-      return {
-        ...prev,
-        bookingsByRoom: {
-          ...prev.bookingsByRoom,
-          [booking.roomId]: nextList,
-        },
-      };
-    });
-  }, []);
+    },
+    [queryClient]
+  );
 
-  const removeBooking = useCallback((bookingId: string, roomId: string) => {
-    setDay((prev) => {
-      const roomList = prev.bookingsByRoom[roomId];
-      if (!roomList) return prev;
-      return {
-        ...prev,
-        bookingsByRoom: {
-          ...prev.bookingsByRoom,
-          [roomId]: roomList.filter((item) => item.id !== bookingId),
-        },
-      };
-    });
-  }, []);
+  const removeBooking = useCallback(
+    (bookingId: string, roomId: string) => {
+      if (!date) return;
+      const key = agendamentosKeys.byRoomDate(roomId, date);
+      queryClient.setQueryData<Booking[]>(key, (old) =>
+        removeBookingFromList(old, bookingId)
+      );
+    },
+    [date, queryClient]
+  );
 
   return useMemo(() => {
-    const isReady = day.date === date;
-    const erro = isReady && day.erro;
-    const bookingsByRoom = isReady && !day.erro ? day.bookingsByRoom : {};
+    const bookingsByRoom: Record<string, Booking[]> = {};
+    if (isReady && !isError && date) {
+      for (const room of ROOMS) {
+        bookingsByRoom[room.id] = bookingsByRoomDate[room.id]?.[date] ?? [];
+      }
+    }
     return {
       isReady,
-      erro,
+      erro: isError,
       bookingsByRoom,
       stats: computeDayStats(ROOMS, bookingsByRoom),
       retry,
       mergeBooking,
       removeBooking,
     };
-  }, [day, date, retry, mergeBooking, removeBooking]);
+  }, [isReady, isError, date, bookingsByRoomDate, retry, mergeBooking, removeBooking]);
 }

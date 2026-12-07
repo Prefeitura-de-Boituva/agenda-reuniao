@@ -1,15 +1,10 @@
 "use client";
 
-/* eslint-disable react-hooks/set-state-in-effect -- o efeito de busca abre o
-   `isLoading` no próprio corpo, antes do `fetch`, e o tint da sala precisa tocar o
-   `<body>` depois da montagem; nenhum dos dois pode virar derivação de render. */
-
-import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
+import { useCallback, useEffect, useMemo, Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ScheduleGrid } from "@/components/schedule";
-import { fetchBookings } from "@/lib/bookings";
+import { useWeekBookingsQuery } from "@/lib/queries/agendamentos";
 import { getWeekDates, getWeekStart, parseDate, shiftDate, toISODate } from "@/lib/schedule";
-import type { Booking } from "@/types/schedule";
 import { ROOMS } from "@/lib/rooms";
 import { applyRoomTint } from "@/lib/room-colors";
 
@@ -43,11 +38,13 @@ function GradeContent() {
   /** Dia que ancora a semana mostrada: o da URL, ou hoje quando a URL não informa. */
   const anchorDate = highlightedDate ?? toISODate(new Date());
   const weekStart = useMemo(() => getWeekStart(parseDate(anchorDate)), [anchorDate]);
+  const weekISOs = useMemo(() => getWeekDates(weekStart).map(toISODate), [weekStart]);
+  const roomIds = useMemo(() => [selectedRoomId], [selectedRoomId]);
 
-  const [fetched, setFetched] = useState<Record<string, Record<string, Booking[]>>>({});
-  const [isLoading, setIsLoading] = useState(false);
-  const [hasError, setHasError] = useState(false);
-  const [reloadToken, setReloadToken] = useState(0);
+  const { bookingsByRoomDate, isLoading, isError, refetch } = useWeekBookingsQuery(
+    roomIds,
+    weekISOs
+  );
 
   /**
    * Sala e semana vivem na URL: `router.replace` escreve `?room=`/`?date=` sem
@@ -80,39 +77,10 @@ function GradeContent() {
     applyRoomTint(selectedRoomId);
   }, [selectedRoomId]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setIsLoading(true);
-    setHasError(false);
-    const dates = getWeekDates(weekStart).map(toISODate);
-    fetchBookings(selectedRoomId, dates)
-      .then((result) => {
-        if (cancelled) return;
-        setFetched((prev) => ({
-          ...prev,
-          [selectedRoomId]: { ...prev[selectedRoomId], ...result },
-        }));
-      })
-      .catch(() => {
-        if (!cancelled) setHasError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedRoomId, weekStart, reloadToken]);
-
-  const bookings = useMemo(() => {
-    const roomFetched = fetched[selectedRoomId] ?? {};
-    return Object.fromEntries(
-      Object.entries(roomFetched).map(([date, list]) => [
-        date,
-        [...list].sort((a, b) => a.startTime.localeCompare(b.startTime)),
-      ])
-    );
-  }, [fetched, selectedRoomId]);
+  const bookings = useMemo(
+    () => bookingsByRoomDate[selectedRoomId] ?? {},
+    [bookingsByRoomDate, selectedRoomId]
+  );
 
   const handleSelectRoom = (roomId: string) => abrir(anchorDate, roomId);
   const handleSelectDate = (date: string) => abrir(date, selectedRoomId);
@@ -124,49 +92,19 @@ function GradeContent() {
     abrir(toISODate(shiftDate(parseDate(anchorDate), days)), selectedRoomId);
   const handleGoToCurrentWeek = () => abrir(toISODate(new Date()), selectedRoomId);
 
-  /**
-   * Criação e edição já foram confirmadas pelo servidor quando chegam aqui, então
-   * a resposta é apenas mesclada no estado buscado: a célula atualiza na hora sem
-   * nova requisição e sem uma cópia local que poderia divergir do banco.
-   */
-  const mergeBooking = (booking: Booking) =>
-    setFetched((prev) => {
-      const roomFetched = prev[booking.roomId] ?? {};
-      const doDia = (roomFetched[booking.date] ?? []).filter((b) => b.id !== booking.id);
-      return {
-        ...prev,
-        [booking.roomId]: { ...roomFetched, [booking.date]: [...doDia, booking] },
-      };
-    });
-
-  const handleDeleteBooking = (bookingId: string, date: string) =>
-    setFetched((prev) => {
-      const roomFetched = prev[selectedRoomId] ?? {};
-      return {
-        ...prev,
-        [selectedRoomId]: {
-          ...roomFetched,
-          [date]: (roomFetched[date] ?? []).filter((b) => b.id !== bookingId),
-        },
-      };
-    });
-
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col md:block">
       <ScheduleGrid
         bookings={bookings}
         isLoading={isLoading}
-        hasError={hasError}
-        onRetry={() => setReloadToken((n) => n + 1)}
+        hasError={isError}
+        onRetry={() => void refetch()}
         selectedRoomId={selectedRoomId}
         onSelectRoom={handleSelectRoom}
         onSelectDate={handleSelectDate}
         weekStart={weekStart}
         onNavigateWeek={handleNavigateWeek}
         onGoToCurrentWeek={handleGoToCurrentWeek}
-        onCreateBooking={mergeBooking}
-        onUpdateBooking={mergeBooking}
-        onDeleteBooking={handleDeleteBooking}
         highlightedDate={highlightedDate}
         autoOpenCreate={openCreateFromQuery}
         onConsumeAutoOpenCreate={clearNovoParam}

@@ -1,5 +1,60 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cancelarAgendamento, editarAgendamento, ApiError } from "../apiClient";
+import {
+  criarAgendamento,
+  cancelarAgendamento,
+  editarAgendamento,
+  ApiError,
+} from "../apiClient";
+
+describe("criarAgendamento", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const payload = {
+    nome: "Reunião de alinhamento",
+    departamento: "DTI - Departamento de Tecnologia da Informação",
+    sala: "Sala Verde",
+    data: "2026-12-10",
+    horaInicio: "09:00",
+    horaFim: "10:00",
+    senha: "agua12",
+  };
+
+  it("chama POST /api/agendamentos e retorna o agendamento criado", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ id: "novo-1", ...payload }), { status: 201 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const resultado = await criarAgendamento(payload);
+
+    expect(resultado.id).toBe("novo-1");
+    const [url, options] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/agendamentos");
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(String(options.body))).toEqual(payload);
+  });
+
+  it("lança ApiError com status 409 em caso de conflito de horário", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ error: "Horário conflita com agendamento existente" }),
+            { status: 409 }
+          )
+      )
+    );
+
+    await expect(criarAgendamento(payload)).rejects.toMatchObject({
+      status: 409,
+      message: "Horário conflita com agendamento existente",
+    });
+  });
+});
 
 describe("cancelarAgendamento", () => {
   afterEach(() => {

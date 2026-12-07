@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Check, ChevronDown, Clock, Search, X } from "lucide-react";
 import { DEPARTAMENTOS } from "@/lib/agendamentoOpcoes";
 import {
@@ -8,19 +9,20 @@ import {
   separarSiglaENome,
   type DepartamentoEntry,
 } from "@/lib/buscarDepartamentos";
-import { Modal, ModalBody, ModalContent, ModalHeader } from "@/components/ui";
+import { Modal, ModalContent, ModalHeader } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 const RECENT_STORAGE_KEY = "agenda-reuniao:departamentos-recentes";
 const MAX_RECENTS = 3;
-const MOBILE_PAGE_SIZE = 60;
 
 type Props = {
   value: string;
   onChange: (value: string) => void;
+  onBlur?: () => void;
   required?: boolean;
   id?: string;
   label?: string;
+  ariaInvalid?: boolean;
 };
 
 function lerRecentes(): string[] {
@@ -76,12 +78,163 @@ function DepartamentoLabel({
   );
 }
 
+interface VirtualizedListProps {
+  items: readonly DepartamentoEntry[];
+  listId: string;
+  label: string;
+  value: string;
+  activeIndex: number;
+  variant: "mobile" | "desktop";
+  query: string;
+  onChoose: (label: string) => void;
+  onClearQuery?: () => void;
+}
+
+function VirtualizedDepartamentoList({
+  items,
+  listId,
+  label,
+  value,
+  activeIndex,
+  variant,
+  query,
+  onChoose,
+  onClearQuery,
+}: VirtualizedListProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual expõe helpers imperativos não memoizáveis pelo React Compiler.
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => (variant === "mobile" ? 64 : 52),
+    overscan: 6,
+  });
+
+  // Rola até o item ativo ao navegar pelo teclado ou abrir com item selecionado.
+  useEffect(() => {
+    if (items.length === 0) return;
+    const bounded = Math.max(0, Math.min(activeIndex, items.length - 1));
+    virtualizer.scrollToIndex(bounded, { align: "auto" });
+  }, [activeIndex, items.length, virtualizer]);
+
+  // Volta ao topo sempre que o filtro mudar.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [query]);
+
+  if (items.length === 0) {
+    if (variant === "mobile") {
+      return (
+        <div
+          role="status"
+          className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-caption text-neutral-600"
+        >
+          <span>Nenhum departamento encontrado para &ldquo;{query}&rdquo;.</span>
+          {onClearQuery && (
+            <button
+              type="button"
+              onClick={onClearQuery}
+              className="min-h-10 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-caption font-medium text-neutral-700 active:bg-neutral-100"
+            >
+              Limpar busca
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        role="status"
+        className="absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-500 shadow-lg"
+      >
+        Nenhum departamento encontrado
+      </div>
+    );
+  }
+
+  const virtualItems = virtualizer.getVirtualItems();
+
+  return (
+    <div
+      ref={scrollRef}
+      tabIndex={0}
+      className={cn(
+        variant === "mobile"
+          ? "min-h-0 flex-1 overflow-y-auto overscroll-y-contain focus-visible:outline-none"
+          : "absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto overscroll-y-contain rounded-lg border border-neutral-300 bg-white py-1 shadow-lg focus-visible:outline-none"
+      )}
+    >
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label={label}
+        style={{
+          height: `${virtualizer.getTotalSize()}px`,
+          width: "100%",
+          position: "relative",
+        }}
+      >
+        {virtualItems.map((virtualItem) => {
+          const entry = items[virtualItem.index];
+          if (!entry) return null;
+          const selected = entry.label === value;
+          const isActive = virtualItem.index === activeIndex;
+
+          return (
+            <li
+              key={virtualItem.key}
+              id={`${listId}-${virtualItem.index}`}
+              data-index={virtualItem.index}
+              ref={virtualizer.measureElement}
+              role="option"
+              aria-selected={selected}
+              onMouseDown={variant === "desktop" ? (e) => e.preventDefault() : undefined}
+              onClick={() => onChoose(entry.label)}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                transform: `translateY(${virtualItem.start}px)`,
+              }}
+              className={cn(
+                variant === "mobile"
+                  ? cn(
+                      "flex min-h-12 cursor-pointer items-center justify-between gap-3 border-b border-neutral-100 px-4 py-3 text-caption leading-snug active:bg-primary-50",
+                      selected
+                        ? "bg-primary-50 font-semibold text-primary-900"
+                        : "text-neutral-900 hover:bg-neutral-50"
+                    )
+                  : cn(
+                      "cursor-pointer border-b border-neutral-50 px-3 py-2 text-sm last:border-b-0",
+                      isActive
+                        ? "bg-primary-50 text-primary-900"
+                        : "text-neutral-900 hover:bg-neutral-50"
+                    )
+              )}
+            >
+              <DepartamentoLabel entry={entry} compact={variant === "desktop"} />
+              {variant === "mobile" && selected && (
+                <Check className="size-4 shrink-0 text-primary-700" aria-hidden="true" />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function DepartamentoCombobox({
   value,
   onChange,
+  onBlur,
   required = false,
   id,
   label = "Departamento",
+  ariaInvalid,
 }: Props) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
@@ -94,7 +247,6 @@ export function DepartamentoCombobox({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [recents, setRecents] = useState<string[]>([]);
-  const [visibleCount, setVisibleCount] = useState(MOBILE_PAGE_SIZE);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- leitura de localStorage e matchMedia só existe no cliente após hidratação.
@@ -113,11 +265,14 @@ export function DepartamentoCombobox({
   useEffect(() => {
     if (!open || isMobile) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+        onBlur?.();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open, isMobile]);
+  }, [open, isMobile, onBlur]);
 
   // No mobile, foca a barra de busca do sheet ao abrir.
   useEffect(() => {
@@ -132,14 +287,14 @@ export function DepartamentoCombobox({
     onChange(option);
     setRecents(salvarRecente(option));
     setQuery("");
-    setVisibleCount(MOBILE_PAGE_SIZE);
     setOpen(false);
+    onBlur?.();
   };
 
   const closeSheet = () => {
     setOpen(false);
     setQuery("");
-    setVisibleCount(MOBILE_PAGE_SIZE);
+    onBlur?.();
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -166,12 +321,10 @@ export function DepartamentoCombobox({
   };
 
   // =========================================================================
-  // MODO MOBILE (< 768px): Gatilho + Sheet dedicado em altura quase total
+  // MODO MOBILE (< 768px): Gatilho + Sheet dedicado com lista virtualizada
   // =========================================================================
   if (isMobile) {
     const showingRecents = query.trim() === "" && recents.length > 0;
-    const visibleItems = filtered.slice(0, visibleCount);
-    const hasMore = filtered.length > visibleItems.length;
 
     return (
       <div className="flex flex-col gap-1.5">
@@ -185,10 +338,14 @@ export function DepartamentoCombobox({
           aria-expanded={open}
           onClick={() => {
             setQuery("");
-            setVisibleCount(MOBILE_PAGE_SIZE);
+            const currentIdx = filtered.findIndex((item) => item.label === value);
+            setActiveIndex(currentIdx >= 0 ? currentIdx : 0);
             setOpen(true);
           }}
-          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-left text-base tap-feedback hover:border-neutral-400 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+          className={cn(
+            "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-left text-base tap-feedback hover:border-neutral-400 active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400",
+            ariaInvalid ? "border-danger-400" : "border-neutral-300"
+          )}
         >
           <span
             className={cn(
@@ -239,7 +396,6 @@ export function DepartamentoCombobox({
                   placeholder="Buscar por sigla ou nome (ex.: DTI, SAGEP, Saúde)..."
                   onChange={(event) => {
                     setQuery(event.target.value);
-                    setVisibleCount(MOBILE_PAGE_SIZE);
                     setActiveIndex(0);
                   }}
                   onKeyDown={onKeyDown}
@@ -250,7 +406,6 @@ export function DepartamentoCombobox({
                     type="button"
                     onClick={() => {
                       setQuery("");
-                      setVisibleCount(MOBILE_PAGE_SIZE);
                       mobileSearchRef.current?.focus();
                     }}
                     aria-label="Limpar busca"
@@ -266,9 +421,9 @@ export function DepartamentoCombobox({
               </p>
             </div>
 
-            <ModalBody className="p-0">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {showingRecents && (
-                <div className="border-b border-neutral-200 bg-primary-50/40 px-4 py-2.5">
+                <div className="max-h-[40%] shrink-0 overflow-y-auto border-b border-neutral-200 bg-primary-50/40 px-4 py-2.5">
                   <p className="mb-1.5 flex items-center gap-1.5 text-tiny font-semibold text-primary-800">
                     <Clock className="size-3.5" aria-hidden="true" />
                     Usados recentemente
@@ -298,68 +453,23 @@ export function DepartamentoCombobox({
                 </div>
               )}
 
-              <ul
-                id={listId}
-                role="listbox"
-                aria-label={label}
-                className="divide-y divide-neutral-100"
-              >
-                {visibleItems.length > 0 ? (
-                  visibleItems.map((entry, index) => {
-                    const selected = entry.label === value;
-                    return (
-                      <li
-                        id={`${listId}-${index}`}
-                        key={entry.label}
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => choose(entry.label)}
-                        className={cn(
-                          "flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 py-3 text-caption leading-snug active:bg-primary-50",
-                          selected
-                            ? "bg-primary-50 font-semibold text-primary-900"
-                            : "text-neutral-900 hover:bg-neutral-50"
-                        )}
-                      >
-                        <DepartamentoLabel entry={entry} />
-                        {selected && (
-                          <Check className="size-4 shrink-0 text-primary-700" aria-hidden="true" />
-                        )}
-                      </li>
-                    );
-                  })
-                ) : (
-                  <li
-                    role="status"
-                    className="flex flex-col items-center gap-2 px-4 py-8 text-center text-caption text-neutral-600"
-                  >
-                    <span>Nenhum departamento encontrado para &ldquo;{query}&rdquo;.</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuery("");
-                        mobileSearchRef.current?.focus();
-                      }}
-                      className="min-h-10 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-caption font-medium text-neutral-700 active:bg-neutral-100"
-                    >
-                      Limpar busca
-                    </button>
-                  </li>
-                )}
-              </ul>
-
-              {hasMore && (
-                <div className="p-4">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleCount((n) => n + MOBILE_PAGE_SIZE)}
-                    className="min-h-11 w-full rounded-lg border border-neutral-300 bg-neutral-50 px-4 py-2 text-caption font-semibold text-neutral-700 tap-feedback active:bg-neutral-100"
-                  >
-                    Mostrar mais ({filtered.length - visibleItems.length} restantes)
-                  </button>
-                </div>
+              {open && (
+                <VirtualizedDepartamentoList
+                  items={filtered}
+                  listId={listId}
+                  label={label}
+                  value={value}
+                  activeIndex={activeIndex}
+                  variant="mobile"
+                  query={query}
+                  onChoose={choose}
+                  onClearQuery={() => {
+                    setQuery("");
+                    mobileSearchRef.current?.focus();
+                  }}
+                />
               )}
-            </ModalBody>
+            </div>
           </ModalContent>
         </Modal>
       </div>
@@ -367,7 +477,7 @@ export function DepartamentoCombobox({
   }
 
   // =========================================================================
-  // MODO DESKTOP (md+): Combobox inline com busca por sigla/nome + limpar
+  // MODO DESKTOP (md+): Combobox inline virtualizado com busca por sigla/nome
   // =========================================================================
   return (
     <div ref={rootRef} className="relative flex flex-col gap-1.5">
@@ -382,6 +492,7 @@ export function DepartamentoCombobox({
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls={listId}
+          aria-invalid={ariaInvalid}
           aria-activedescendant={
             open && filtered[activeIndex] ? `${listId}-${activeIndex}` : undefined
           }
@@ -408,10 +519,14 @@ export function DepartamentoCombobox({
             if (!rootRef.current?.contains(event.relatedTarget as Node | null)) {
               setOpen(false);
               setQuery("");
+              onBlur?.();
             }
           }}
           onKeyDown={onKeyDown}
-          className="flex h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 pr-9 text-base text-neutral-900 placeholder:text-neutral-500 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-100"
+          className={cn(
+            "flex h-10 w-full rounded-lg border bg-white px-3 pr-9 text-base text-neutral-900 placeholder:text-neutral-500 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-100",
+            ariaInvalid ? "border-danger-400" : "border-neutral-300"
+          )}
         />
         {(open ? query : value) && (
           <button
@@ -434,37 +549,16 @@ export function DepartamentoCombobox({
         )}
       </div>
       {open && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label={label}
-          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-auto rounded-lg border border-neutral-300 bg-white py-1 shadow-lg"
-        >
-          {filtered.length ? (
-            filtered.map((entry, index) => (
-              <li
-                id={`${listId}-${index}`}
-                key={entry.label}
-                role="option"
-                aria-selected={entry.label === value}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(entry.label)}
-                className={cn(
-                  "cursor-pointer px-3 py-2 text-sm",
-                  index === activeIndex
-                    ? "bg-primary-50 text-primary-900"
-                    : "text-neutral-900 hover:bg-neutral-50"
-                )}
-              >
-                <DepartamentoLabel entry={entry} compact />
-              </li>
-            ))
-          ) : (
-            <li role="status" className="px-3 py-2 text-sm text-neutral-500">
-              Nenhum departamento encontrado
-            </li>
-          )}
-        </ul>
+        <VirtualizedDepartamentoList
+          items={filtered}
+          listId={listId}
+          label={label}
+          value={value}
+          activeIndex={activeIndex}
+          variant="desktop"
+          query={query}
+          onChoose={choose}
+        />
       )}
     </div>
   );

@@ -23,7 +23,9 @@ import {
   formatDuration,
   getErroAlmocoSalaVerde,
   getWeekDates,
+  getWeekStart,
   parseDate,
+  shiftDate,
   toISODate,
 } from "@/lib/schedule";
 import { FUSO_AGENDA, relogioDaAgenda } from "@/lib/fuso";
@@ -37,7 +39,12 @@ import { WeekDayStrip } from "./WeekDayStrip";
 import { NOVO_AGENDAMENTO_EVENT } from "@/components/layout/BottomNav";
 import { Toast } from "@/components/ui";
 import { isPastToday } from "@/lib/validations";
-import { ApiError, editarAgendamento } from "@/lib/apiClient";
+import { ApiError } from "@/lib/apiClient";
+import {
+  useCriarAgendamento,
+  useEditarAgendamento,
+  usePrefetchWeek,
+} from "@/lib/queries/agendamentos";
 import { cn } from "@/lib/utils";
 
 type MobileFilter = "all" | "available" | "booked";
@@ -53,9 +60,9 @@ export interface ScheduleGridProps {
   weekStart: Date;
   onNavigateWeek: (days: number) => void;
   onGoToCurrentWeek: () => void;
-  onCreateBooking: (booking: Booking) => void;
-  onUpdateBooking: (booking: Booking) => void;
-  onDeleteBooking: (bookingId: string, date: string) => void;
+  onCreateBooking?: (booking: Booking) => void;
+  onUpdateBooking?: (booking: Booking) => void;
+  onDeleteBooking?: (bookingId: string, date: string) => void;
   highlightedDate?: string;
   autoOpenCreate?: boolean;
   onConsumeAutoOpenCreate?: () => void;
@@ -91,6 +98,20 @@ export function ScheduleGrid({
   const [createError, setCreateError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const prefetchWeek = usePrefetchWeek();
+  const criarAgendamentoMutation = useCriarAgendamento();
+  const editarAgendamentoMutation = useEditarAgendamento();
+
+  const prefetchOffsetWeek = (days: number) => {
+    const nextStart = getWeekStart(shiftDate(weekStart, days));
+    prefetchWeek([selectedRoomId], getWeekDates(nextStart).map(toISODate));
+  };
+
+  const prefetchRoom = (roomId: string) => {
+    if (roomId === selectedRoomId) return;
+    prefetchWeek([roomId], getWeekDates(weekStart).map(toISODate));
+  };
 
   useEffect(() => {
     if (!notice) return;
@@ -262,6 +283,8 @@ export function ScheduleGrid({
               <button
                 type="button"
                 onClick={() => onNavigateWeek(-7)}
+                onMouseEnter={() => prefetchOffsetWeek(-7)}
+                onFocus={() => prefetchOffsetWeek(-7)}
                 className="flex size-11 sm:size-10 shrink-0 items-center justify-center rounded-lg border border-transparent sm:border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 active:bg-neutral-100 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                 aria-label="Semana anterior"
               >
@@ -283,6 +306,8 @@ export function ScheduleGrid({
               <button
                 type="button"
                 onClick={() => onNavigateWeek(7)}
+                onMouseEnter={() => prefetchOffsetWeek(7)}
+                onFocus={() => prefetchOffsetWeek(7)}
                 className="flex size-11 sm:size-10 shrink-0 items-center justify-center rounded-lg border border-transparent sm:border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 active:bg-neutral-100 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                 aria-label="Próxima semana"
               >
@@ -332,6 +357,8 @@ export function ScheduleGrid({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectRoom(room.id)}
+                onMouseEnter={() => prefetchRoom(room.id)}
+                onFocus={() => prefetchRoom(room.id)}
                 className={cn(
                   "min-h-11 sm:min-h-10 rounded-xl sm:rounded-lg px-3 py-2 text-caption font-semibold sm:px-4 sm:font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-1",
                   isSelected
@@ -780,48 +807,31 @@ export function ScheduleGrid({
           }}
           onConfirm={async (data) => {
             try {
-              const res = await fetch("/api/agendamentos", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  nome: data.nome,
-                  departamento: data.departamento,
-                  senha: data.senha,
-                  sala: data.sala,
-                  data: data.data,
-                  horaInicio: data.inicio,
-                  horaFim: data.fim,
-                }),
+              const created = await criarAgendamentoMutation.mutateAsync({
+                nome: data.nome,
+                departamento: data.departamento,
+                senha: data.senha,
+                sala: data.sala,
+                data: data.data,
+                horaInicio: data.inicio,
+                horaFim: data.fim,
               });
-              if (!res.ok) {
-                const err = await res.json();
-                if (err?.error) {
-                  setCreateError(err.error);
-                } else if (res.status === 409) {
-                  setCreateError("Horário conflita com agendamento existente");
-                } else {
-                  setCreateError(err?.error ?? "Erro ao criar agendamento.");
-                }
-                return false;
-              }
-              const created = (await res.json()) as { id?: string };
-              const targetRoom =
-                ROOMS.find((room) => room.name === data.sala) ?? selectedRoom;
-              onCreateBooking({
-                id: created.id ?? crypto.randomUUID(),
-                roomId: targetRoom.id,
-                date: data.data,
-                startTime: data.inicio,
-                endTime: data.fim,
-                name: data.nome,
-                department: data.departamento,
-              });
+              onCreateBooking?.(created);
               setCreateTarget(null);
               setCreateError(null);
               setNotice("Sua reunião foi agendada!");
               return true;
-            } catch {
-              setCreateError("Erro ao criar agendamento.");
+            } catch (err) {
+              if (err instanceof ApiError) {
+                setCreateError(
+                  err.message ||
+                    (err.status === 409
+                      ? "Horário conflita com agendamento existente"
+                      : "Erro ao criar agendamento.")
+                );
+              } else {
+                setCreateError("Erro ao criar agendamento.");
+              }
               return false;
             }
           }}
@@ -846,13 +856,19 @@ export function ScheduleGrid({
             // reserva editada só existia no navegador de quem editou e a tela
             // inicial continuava contando o horário antigo.
             try {
-              await editarAgendamento(booking.id, {
-                nome: booking.name,
-                departamento: booking.department,
-                horaInicio: booking.startTime,
-                horaFim: booking.endTime,
-                senha: credencial,
+              const updated = await editarAgendamentoMutation.mutateAsync({
+                id: booking.id,
+                roomId: booking.roomId,
+                date: booking.date,
+                dados: {
+                  nome: booking.name,
+                  departamento: booking.department,
+                  horaInicio: booking.startTime,
+                  horaFim: booking.endTime,
+                  senha: credencial,
+                },
               });
+              onUpdateBooking?.(updated);
             } catch (err) {
               if (!(err instanceof ApiError && err.status === 404)) {
                 setEditError(
@@ -862,7 +878,6 @@ export function ScheduleGrid({
               }
             }
             setEditError(null);
-            onUpdateBooking(booking);
             setEditTarget(null);
             setNotice("Editado com sucesso!");
           }}
@@ -877,7 +892,7 @@ export function ScheduleGrid({
         <CancelarAgendamentoModal
           booking={deleteTarget}
           onConfirm={(id, date) => {
-            onDeleteBooking(id, date);
+            onDeleteBooking?.(id, date);
             setNotice("Agendamento cancelado com sucesso!");
             setDeleteTarget(null);
           }}

@@ -1,7 +1,7 @@
 import type { Booking } from "@/types/schedule";
 import { ROOMS } from "@/lib/rooms";
 
-interface AgendamentoApi {
+export interface AgendamentoApi {
   id: string;
   nome: string;
   departamento: string;
@@ -9,6 +9,34 @@ interface AgendamentoApi {
   data: string;
   horaInicio: string;
   horaFim: string;
+  criadoEm?: string;
+}
+
+export function agendamentoParaBooking(a: AgendamentoApi): Booking {
+  return {
+    id: a.id,
+    roomId: roomIdPorNome(a.sala),
+    date: a.data,
+    name: a.nome,
+    department: a.departamento,
+    startTime: a.horaInicio,
+    endTime: a.horaFim,
+  };
+}
+
+/**
+ * Busca os agendamentos reais de uma sala em uma única data (Neon, via
+ * `GET /api/agendamentos`). Usada diretamente pelo TanStack Query para que
+ * Home, Grade e o modal de agendamento compartilhem o mesmo cache por dia.
+ */
+export async function fetchDayBookings(
+  roomId: string,
+  date: string,
+  signal?: AbortSignal
+): Promise<Booking[]> {
+  const room = ROOMS.find((r) => r.id === roomId);
+  if (!room) return [];
+  return buscarPorData(room.name, date, signal);
 }
 
 /**
@@ -24,7 +52,8 @@ interface AgendamentoApi {
  */
 export async function fetchBookings(
   roomId: string,
-  dates: string[]
+  dates: string[],
+  signal?: AbortSignal
 ): Promise<Record<string, Booking[]>> {
   const room = ROOMS.find((r) => r.id === roomId);
   if (!room) return {};
@@ -32,30 +61,26 @@ export async function fetchBookings(
   const result: Record<string, Booking[]> = {};
   await Promise.all(
     dates.map(async (date) => {
-      result[date] = await buscarPorData(room.name, date);
+      result[date] = await buscarPorData(room.name, date, signal);
     })
   );
   return result;
 }
 
-async function buscarPorData(sala: string, data: string): Promise<Booking[]> {
+async function buscarPorData(
+  sala: string,
+  data: string,
+  signal?: AbortSignal
+): Promise<Booking[]> {
   const url = `/api/agendamentos?sala=${encodeURIComponent(sala)}&data=${encodeURIComponent(data)}`;
-  const res = await fetch(url);
+  const res = signal ? await fetch(url, { signal }) : await fetch(url);
   if (!res.ok) {
     throw new Error(`A busca de agendamentos de ${sala} em ${data} falhou (${res.status}).`);
   }
 
   const agendamentos = (await res.json()) as AgendamentoApi[];
   return agendamentos
-    .map((a) => ({
-      id: a.id,
-      roomId: roomIdPorNome(a.sala),
-      date: a.data,
-      name: a.nome,
-      department: a.departamento,
-      startTime: a.horaInicio,
-      endTime: a.horaFim,
-    }))
+    .map(agendamentoParaBooking)
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 

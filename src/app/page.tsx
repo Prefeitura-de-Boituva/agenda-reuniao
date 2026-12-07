@@ -12,13 +12,18 @@ import {
 } from "@/components/schedule";
 import { NOVO_AGENDAMENTO_EVENT } from "@/components/layout";
 import { Toast } from "@/components/ui";
-import { ApiError, editarAgendamento } from "@/lib/apiClient";
+import { ApiError } from "@/lib/apiClient";
 import { FUSO_AGENDA, relogioDaAgenda } from "@/lib/fuso";
 import {
   getAvailableStartSlots,
   getRoomLiveStatus,
   type RoomLiveStatus,
 } from "@/lib/homeStatus";
+import {
+  useCriarAgendamento,
+  useEditarAgendamento,
+  usePrefetchWeek,
+} from "@/lib/queries/agendamentos";
 import { ROOM_COLORS, applyRoomTint } from "@/lib/room-colors";
 import { ROOMS } from "@/lib/rooms";
 import {
@@ -72,8 +77,20 @@ export default function Home() {
     return weekISOs[0] ?? anchorDate;
   }, [anchorDate, weekISOs]);
 
-  const { bookingsByRoomDate, isReady, erro, retry, mergeBooking, removeBooking } =
-    useWeekBookings(weekISOs);
+  const { bookingsByRoomDate, isReady, erro, retry } = useWeekBookings(weekISOs);
+  const prefetchWeek = usePrefetchWeek();
+  const criarAgendamentoMutation = useCriarAgendamento();
+  const editarAgendamentoMutation = useEditarAgendamento();
+
+  const prefetchOffsetWeek = (days: number) => {
+    if (!weekStart) return;
+    const nextStart = getWeekStart(shiftDate(weekStart, days));
+    const nextISOs = getWeekDates(nextStart).map(toISODate);
+    prefetchWeek(
+      ROOMS.map((r) => r.id),
+      nextISOs
+    );
+  };
 
   useEffect(() => {
     applyRoomTint(selectedRoomId);
@@ -195,6 +212,8 @@ export default function Home() {
             <button
               type="button"
               onClick={() => handleNavigateWeek(-7)}
+              onMouseEnter={() => prefetchOffsetWeek(-7)}
+              onFocus={() => prefetchOffsetWeek(-7)}
               aria-label="Semana anterior"
               className="flex size-11 sm:size-10 shrink-0 items-center justify-center rounded-lg border border-transparent sm:border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 active:bg-neutral-100 tap-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >
@@ -216,6 +235,8 @@ export default function Home() {
             <button
               type="button"
               onClick={() => handleNavigateWeek(7)}
+              onMouseEnter={() => prefetchOffsetWeek(7)}
+              onFocus={() => prefetchOffsetWeek(7)}
               aria-label="Próxima semana"
               className="flex size-11 sm:size-10 shrink-0 items-center justify-center rounded-lg border border-transparent sm:border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 active:bg-neutral-100 tap-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >
@@ -360,50 +381,32 @@ export default function Home() {
           }}
           onConfirm={async (data) => {
             try {
-              const res = await fetch("/api/agendamentos", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  nome: data.nome,
-                  departamento: data.departamento,
-                  senha: data.senha,
-                  sala: data.sala,
-                  data: data.data,
-                  horaInicio: data.inicio,
-                  horaFim: data.fim,
-                }),
+              const created = await criarAgendamentoMutation.mutateAsync({
+                nome: data.nome,
+                departamento: data.departamento,
+                senha: data.senha,
+                sala: data.sala,
+                data: data.data,
+                horaInicio: data.inicio,
+                horaFim: data.fim,
               });
-              if (!res.ok) {
-                const err = await res.json();
-                if (err?.error) {
-                  setCreateError(err.error);
-                } else if (res.status === 409) {
-                  setCreateError("Horário conflita com agendamento existente");
-                } else {
-                  setCreateError("Erro ao criar agendamento.");
-                }
-                return false;
-              }
-              const created = (await res.json()) as { id?: string };
-              const targetRoom =
-                ROOMS.find((room) => room.name === data.sala) ?? selectedRoom;
-              mergeBooking({
-                id: created.id ?? crypto.randomUUID(),
-                roomId: targetRoom.id,
-                date: data.data,
-                startTime: data.inicio,
-                endTime: data.fim,
-                name: data.nome,
-                department: data.departamento,
-              });
-              if (targetRoom.id !== selectedRoomId) setSelectedRoomId(targetRoom.id);
+              if (created.roomId !== selectedRoomId) setSelectedRoomId(created.roomId);
               if (data.data !== selectedDate) setEscolha(data.data);
               setCreateTarget(null);
               setCreateError(null);
               setNotice("Sua reunião foi agendada!");
               return true;
-            } catch {
-              setCreateError("Erro ao criar agendamento.");
+            } catch (err) {
+              if (err instanceof ApiError) {
+                setCreateError(
+                  err.message ||
+                    (err.status === 409
+                      ? "Horário conflita com agendamento existente"
+                      : "Erro ao criar agendamento.")
+                );
+              } else {
+                setCreateError("Erro ao criar agendamento.");
+              }
               return false;
             }
           }}
@@ -426,12 +429,17 @@ export default function Home() {
           externalError={editError}
           onSave={async (booking, credencial) => {
             try {
-              await editarAgendamento(booking.id, {
-                nome: booking.name,
-                departamento: booking.department,
-                horaInicio: booking.startTime,
-                horaFim: booking.endTime,
-                senha: credencial,
+              await editarAgendamentoMutation.mutateAsync({
+                id: booking.id,
+                roomId: booking.roomId,
+                date: booking.date,
+                dados: {
+                  nome: booking.name,
+                  departamento: booking.department,
+                  horaInicio: booking.startTime,
+                  horaFim: booking.endTime,
+                  senha: credencial,
+                },
               });
             } catch (err) {
               if (!(err instanceof ApiError && err.status === 404)) {
@@ -442,7 +450,6 @@ export default function Home() {
               }
             }
             setEditError(null);
-            mergeBooking(booking);
             setEditTarget(null);
             setNotice("Editado com sucesso!");
           }}
@@ -457,8 +464,7 @@ export default function Home() {
       {deleteTarget && (
         <CancelarAgendamentoModal
           booking={deleteTarget}
-          onConfirm={(id, date) => {
-            removeBooking(id, deleteTarget.roomId, date);
+          onConfirm={() => {
             setNotice("Agendamento cancelado com sucesso!");
             setDeleteTarget(null);
           }}

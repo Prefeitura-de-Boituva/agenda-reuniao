@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { BottomNav, Header, MainContent } from "@/components/layout";
+import { QueryProvider } from "@/components/providers/QueryProvider";
 
 // Fontes embutidas no repositório: o build da imagem Docker não depende de
 // acesso a fonts.googleapis.com (comum em redes restritas).
@@ -44,9 +45,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex h-dvh flex-col overflow-hidden bg-background text-foreground md:h-auto md:min-h-dvh md:overflow-visible">
-        <Header />
-        <MainContent>{children}</MainContent>
-        <BottomNav />
+        <QueryProvider>
+          <Header />
+          <MainContent>{children}</MainContent>
+          <BottomNav />
+        </QueryProvider>
       </body>
     </html>
   );
