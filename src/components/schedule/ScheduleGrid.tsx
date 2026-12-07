@@ -14,281 +14,31 @@ import {
   Trash2,
   UtensilsCrossed,
 } from "lucide-react";
-import type { Booking, Room, RoomSchedule, TimeSlot } from "@/types/schedule";
+import type { Booking, RoomSchedule, TimeSlot } from "@/types/schedule";
 import {
   buildMobileTimelineItems,
   buildRoomSchedule,
-  findBookingConflict,
   formatDate,
   formatDateShort,
   formatDuration,
-  generateTimeSlots,
   getErroAlmocoSalaVerde,
   getWeekDates,
   parseDate,
-  SLOT_MINUTES,
   toISODate,
 } from "@/lib/schedule";
 import { FUSO_AGENDA, relogioDaAgenda } from "@/lib/fuso";
 import { ROOMS } from "@/lib/rooms";
-import { DepartamentoCombobox } from "./DepartamentoCombobox";
 import { ROOM_COLORS } from "@/lib/room-colors";
 import { NovoAgendamentoModal } from "./NovoAgendamentoModal";
 import { CancelarAgendamentoModal } from "./CancelarAgendamentoModal";
 import { DetalhesAgendamentoSheet } from "./DetalhesAgendamentoSheet";
+import { EditarAgendamentoModal } from "./EditarAgendamentoModal";
+import { WeekDayStrip } from "./WeekDayStrip";
 import { NOVO_AGENDAMENTO_EVENT } from "@/components/layout/BottomNav";
-import {
-  Button,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Toast,
-} from "@/components/ui";
-import { getSlotError, isPastToday, isSlotValido } from "@/lib/validations";
+import { Toast } from "@/components/ui";
+import { isPastToday } from "@/lib/validations";
 import { ApiError, editarAgendamento } from "@/lib/apiClient";
 import { cn } from "@/lib/utils";
-
-function computeEndTime(startTime: string, durationBlocks: number): string {
-  const slots = generateTimeSlots();
-  const index = slots.findIndex((s) => s.startTime === startTime);
-  if (index !== -1 && index + durationBlocks <= slots.length) {
-    return slots[index + durationBlocks - 1].endTime;
-  }
-  const [hour, minute] = startTime.split(":").map(Number);
-  const totalMinutes = hour * 60 + minute + durationBlocks * SLOT_MINUTES;
-  const endHour = Math.floor(totalMinutes / 60);
-  const endMinute = totalMinutes % 60;
-  return `${String(endHour).padStart(2, "0")}:${String(endMinute).padStart(2, "0")}`;
-}
-
-function formatWeekdayShort(date: Date): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: FUSO_AGENDA,
-    weekday: "short",
-  })
-    .format(date)
-    .replace(".", "");
-}
-
-function formatDayNumber(date: Date): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: FUSO_AGENDA,
-    day: "2-digit",
-  }).format(date);
-}
-
-const SELECT_CLASSES =
-  "flex min-h-11 sm:min-h-10 h-11 sm:h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base text-neutral-900 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary-100 transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:outline-none";
-
-interface BookingFormModalProps {
-  mode: "create" | "edit";
-  room: Room;
-  date: string;
-  initialStartTime?: string;
-  booking?: Booking;
-  existingBookings: Booking[];
-  onSave: (booking: Booking) => void | Promise<void>;
-  onClose: () => void;
-  externalError?: string | null;
-}
-
-function BookingFormModal({
-  mode,
-  room,
-  date,
-  initialStartTime,
-  booking,
-  existingBookings,
-  onSave,
-  onClose,
-  externalError,
-}: BookingFormModalProps) {
-  const slots = generateTimeSlots();
-  const [name, setName] = useState(booking?.name ?? "");
-  const [department, setDepartment] = useState(booking?.department ?? "");
-  const [startTime, setStartTime] = useState(
-    booking?.startTime ?? initialStartTime ?? slots[0].startTime
-  );
-
-  const [initialBlocks] = useState(() => {
-    if (!booking) return 1;
-    const [startHour, startMinute] = booking.startTime.split(":").map(Number);
-    const [endHour, endMinute] = booking.endTime.split(":").map(Number);
-    const startTotal = startHour * 60 + startMinute;
-    const endTotal = endHour * 60 + endMinute;
-    return Math.round((endTotal - startTotal) / SLOT_MINUTES);
-  });
-  const [durationBlocks, setDurationBlocks] = useState(initialBlocks);
-  const [saving, setSaving] = useState(false);
-
-  const startIndex = slots.findIndex((s) => s.startTime === startTime);
-  const maxBlocks = slots.length - startIndex;
-
-  // Em edições o próprio agendamento é ignorado (`booking?.id`); em criações
-  // `booking` é undefined e nenhum id é excluído.
-  const findConflict = (candidateStart: string, blocks: number): Booking | undefined =>
-    findBookingConflict(
-      candidateStart,
-      computeEndTime(candidateStart, blocks),
-      existingBookings,
-      booking?.id
-    );
-
-  const durationOptions = Array.from({ length: maxBlocks }, (_, index) => index + 1).filter(
-    (blocks) => !findConflict(startTime, blocks)
-  );
-
-  const availableStarts = slots.filter(
-    (_, index) =>
-      index + durationBlocks <= slots.length &&
-      !findConflict(slots[index].startTime, durationBlocks)
-  );
-  const endTime = computeEndTime(startTime, durationBlocks);
-  const conflict = findConflict(startTime, durationBlocks);
-  const slotError = isSlotValido(startTime, endTime) ? null : getSlotError(startTime, endTime);
-
-  // Issue #86: almoço da Sala Verde (11h–14h), mesma regra e mensagem da API.
-  const almocoError = getErroAlmocoSalaVerde(room.name, startTime, endTime);
-
-  const pastError = isPastToday(date, startTime) ? "Horário já passou no dia atual." : null;
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (conflict || slotError || almocoError || pastError || saving) return;
-    const base =
-      booking ??
-      ({
-        id: crypto.randomUUID(),
-        roomId: room.id,
-        date,
-      } as Booking);
-    setSaving(true);
-    try {
-      await onSave({ ...base, name, department, startTime, endTime });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal open onClose={onClose}>
-      <ModalContent>
-        <ModalHeader>
-          {mode === "create" ? `Novo Agendamento — ${room.name}` : "Editar Agendamento"}
-        </ModalHeader>
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <ModalBody className="flex flex-col gap-4">
-            <Input
-              label="Nome"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-            <div className="flex flex-col gap-1.5">
-              <DepartamentoCombobox
-                id="departamento-select"
-                value={department}
-                required
-                onChange={setDepartment}
-              />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="horario-inicio"
-                  className="text-caption font-medium text-neutral-700"
-                >
-                  Horário de início
-                </label>
-                <select
-                  id="horario-inicio"
-                  className={SELECT_CLASSES}
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                >
-                  {availableStarts.map((slot) => (
-                    <option key={slot.startTime} value={slot.startTime}>
-                      {slot.startTime}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="duracao" className="text-caption font-medium text-neutral-700">
-                  Duração
-                </label>
-                <select
-                  id="duracao"
-                  className={SELECT_CLASSES}
-                  value={durationBlocks}
-                  onChange={(e) => setDurationBlocks(Number(e.target.value))}
-                >
-                  {durationOptions.map((blocks) => (
-                    <option key={blocks} value={blocks}>
-                      {blocks * 30} min ({startTime} – {computeEndTime(startTime, blocks)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <p className="text-tiny text-neutral-600 tabular-nums">
-              Novo horário: {startTime} – {endTime}
-            </p>
-            {conflict && (
-              <p className="text-tiny font-medium text-danger-700" role="alert">
-                Conflito de horário com o agendamento de {conflict.name} das {conflict.startTime}{" "}
-                às {conflict.endTime}.
-              </p>
-            )}
-            {pastError && (
-              <p className="text-tiny font-medium text-danger-700" role="alert">
-                {pastError}
-              </p>
-            )}
-            {!conflict && slotError && (
-              <p className="text-tiny font-medium text-danger-700" role="alert">
-                {slotError}
-              </p>
-            )}
-            {almocoError && (
-              <p className="text-tiny font-medium text-danger-700" role="alert">
-                {almocoError}
-              </p>
-            )}
-            {externalError && (
-              <p className="text-tiny font-medium text-danger-700" role="alert">
-                {externalError}
-              </p>
-            )}
-          </ModalBody>
-          <ModalFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={saving}
-              className="w-full sm:w-auto"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                saving || !!conflict || slotError !== null || !!almocoError || pastError !== null
-              }
-              className="w-full sm:w-auto"
-            >
-              {saving ? "Salvando…" : mode === "create" ? "Agendar" : "Salvar"}
-            </Button>
-          </ModalFooter>
-        </form>
-      </ModalContent>
-    </Modal>
-  );
-}
 
 type MobileFilter = "all" | "available" | "booked";
 
@@ -496,8 +246,8 @@ export function ScheduleGrid({
   const isCurrentWeekShown = schedule.dates.includes(todayISO);
 
   return (
-    <div className="flex flex-col gap-3 sm:gap-4">
-      <div className="flex flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5 sm:gap-4 md:flex-none">
+      <div className="flex shrink-0 flex-col gap-2 sm:gap-3">
         {/* Cabeçalho + barra de semana */}
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
@@ -620,82 +370,25 @@ export function ScheduleGrid({
       )}
 
       {/* ===================================================================== */}
-      {/* VISÃO MOBILE (< md): Horizontal Day Strip + Timeline Agrupada         */}
+      {/* VISÃO MOBILE (< md): Controles fixos + Timeline encapsulada c/ scroll */}
       {/* ===================================================================== */}
       <section
-        className="flex w-full min-w-0 flex-col gap-3 md:hidden"
+        className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 md:hidden"
         aria-label="Grade de horários por dia"
       >
-        {/* Horizontal Day Strip (Seg–Sex) */}
-        <div
-          role="tablist"
-          aria-label="Dias da semana"
-          className="grid grid-cols-5 gap-1.5 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-card"
-        >
-          {schedule.dates.map((date) => {
-            const dayDate = parseDate(date);
-            const isSelected = date === activeMobileDate;
-            const isToday = date === todayISO;
-            const isPastDay = date < todayISO;
-            const daySlots = schedule.slotsByDate[date] ?? [];
-            const dayItems = buildMobileTimelineItems(selectedRoom.name, daySlots);
-            const bookedCount = dayItems.filter((i) => i.kind === "booked").length;
-            const freeCount = dayItems.filter(
-              (i) => i.kind === "available" && !isPastDay && !isPastToday(date, i.startTime)
-            ).length;
+        {/* Bloco fixo: Day Strip + data + filtros */}
+        <div className="flex shrink-0 flex-col gap-2">
+          <WeekDayStrip
+            dates={schedule.dates}
+            selectedDate={activeMobileDate}
+            todayISO={todayISO}
+            roomName={selectedRoom.name}
+            slotsByDate={schedule.slotsByDate}
+            onSelectDate={handleSelectMobileDay}
+          />
 
-            return (
-              <button
-                key={date}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                aria-label={`${formatDateShort(dayDate)}${isToday ? ", hoje" : ""}; ${freeCount} livres, ${bookedCount} agendados`}
-                onClick={() => handleSelectMobileDay(date)}
-                className={cn(
-                  "flex min-h-[62px] flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 tap-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400",
-                  isSelected
-                    ? "bg-primary text-white shadow-card"
-                    : isToday
-                      ? "bg-primary-50 text-primary-800 ring-1 ring-inset ring-primary-300"
-                      : isPastDay
-                        ? "text-neutral-400 hover:bg-neutral-50"
-                        : "text-neutral-700 hover:bg-neutral-100"
-                )}
-              >
-                <span className="text-[11px] font-medium uppercase tracking-wide leading-none">
-                  {formatWeekdayShort(dayDate)}
-                </span>
-                <span className="text-body font-bold tabular-nums leading-tight">
-                  {formatDayNumber(dayDate)}
-                </span>
-                <span className="flex items-center gap-1" aria-hidden="true">
-                  {bookedCount > 0 && (
-                    <span
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        isSelected ? "bg-white" : "bg-danger-500"
-                      )}
-                    />
-                  )}
-                  {freeCount > 0 && (
-                    <span
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        isSelected ? "bg-primary-200" : "bg-success-500"
-                      )}
-                    />
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Contexto do dia selecionado + filtros rápidos */}
-        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 px-0.5">
-            <h2 className="text-caption font-semibold text-neutral-900 capitalize truncate">
+            <h2 className="text-caption font-semibold text-neutral-900 truncate first-letter:uppercase">
               {formatDate(parseDate(activeMobileDate))}
             </h2>
             {horaAtualLabel && (
@@ -738,13 +431,15 @@ export function ScheduleGrid({
           </div>
         </div>
 
-        {/* Timeline do dia selecionado (com swipe horizontal) */}
+        {/* Container encapsulado de horários: scroll limitado ao viewport disponível */}
         <div
           role="tabpanel"
+          tabIndex={0}
+          data-testid="mobile-slots-scroll"
           aria-label={`Horários de ${formatDateShort(parseDate(activeMobileDate))}`}
           onTouchStart={handleTimelineTouchStart}
           onTouchEnd={handleTimelineTouchEnd}
-          className="flex flex-col gap-2 touch-pan-y"
+          className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain rounded-xl border border-neutral-200/80 bg-white/70 p-2 pb-20 touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
         >
           {isLoading ? (
             <div
@@ -1042,8 +737,8 @@ export function ScheduleGrid({
         </table>
       </div>
 
-      {/* Legenda */}
-      <div className="flex flex-wrap items-center gap-4 px-0.5">
+      {/* Legenda (visão desktop; no mobile os filtros e cards já rotulam os estados) */}
+      <div className="hidden md:flex flex-wrap items-center gap-4 px-0.5">
         <div className="flex items-center gap-1.5">
           <span className="size-3 rounded-full bg-success-500" aria-hidden="true" />
           <span className="text-tiny text-neutral-600">Disponível</span>
@@ -1139,7 +834,7 @@ export function ScheduleGrid({
       )}
 
       {editTarget && (
-        <BookingFormModal
+        <EditarAgendamentoModal
           mode="edit"
           room={selectedRoom}
           date={editTarget.date}

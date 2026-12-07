@@ -18,7 +18,7 @@ export function BottomNav() {
   const isGrade = pathname.startsWith("/grade");
 
   const handleQuickCreate = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (isGrade) {
+    if (isHome || isGrade) {
       event.preventDefault();
       window.dispatchEvent(new CustomEvent(NOVO_AGENDAMENTO_EVENT));
     }

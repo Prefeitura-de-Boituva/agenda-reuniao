@@ -23,7 +23,7 @@ export function Header({ className }: HeaderProps) {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b border-primary-950 bg-primary-800 text-white",
+        "sticky top-0 z-40 shrink-0 border-b border-primary-950 bg-primary-800 text-white",
         className
       )}
     >

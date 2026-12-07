@@ -80,8 +80,9 @@ describe("Edição de agendamento no celular", () => {
     cy.visit(`/grade?date=${data}&room=${ROOM_ID}`);
     cy.get("section[aria-label='Grade de horários por dia']").should("be.visible");
 
-    // O Day Strip já abre diretamente no dia de `?date=` sem precisar expandir acordeão.
+    // O Day Strip já abre diretamente no dia de `?date=`; rola o painel encapsulado até o horário das 15:30.
     cy.get(`[aria-label^="Ver agendamento de ${NOME}"]`)
+      .scrollIntoView()
       .should("be.visible")
       .click();
 
@@ -101,7 +102,9 @@ describe("Edição de agendamento no celular", () => {
     // A edição sobrevive ao reload: gravou no banco.
     cy.reload();
     cy.get("section[aria-label='Grade de horários por dia']").should("be.visible");
-    cy.get(`[aria-label^="Ver agendamento de ${NOME_EDITADO}"]`).should("be.visible");
+    cy.get(`[aria-label^="Ver agendamento de ${NOME_EDITADO}"]`)
+      .scrollIntoView()
+      .should("be.visible");
   });
 });
 
