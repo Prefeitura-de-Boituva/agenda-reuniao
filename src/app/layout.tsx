@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { Header, MainContent } from "@/components/layout";
+import { BottomNav, Header, MainContent } from "@/components/layout";
 
 // Fontes embutidas no repositório: o build da imagem Docker não depende de
 // acesso a fonts.googleapis.com (comum em redes restritas).
@@ -19,10 +19,22 @@ const geistMono = localFont({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#1e40af",
+};
+
 export const metadata: Metadata = {
   title: "Agenda de Reuniões — Boituva",
   description:
     "Sistema de agendamento de salas de reunião da Prefeitura de Boituva",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Agenda",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -31,9 +43,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="pt-BR"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground">
+      <body className="min-h-dvh flex flex-col bg-background text-foreground">
         <Header />
         <MainContent>{children}</MainContent>
+        <BottomNav />
       </body>
     </html>
   );
