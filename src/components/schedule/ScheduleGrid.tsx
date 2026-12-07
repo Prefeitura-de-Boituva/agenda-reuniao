@@ -15,7 +15,7 @@ import {
   SLOT_MINUTES,
 } from "@/lib/schedule";
 import { ROOMS } from "@/lib/rooms";
-import { DEPARTAMENTOS } from "@/lib/agendamentoOpcoes";
+import { DepartamentoCombobox } from "./DepartamentoCombobox";
 import { ROOM_COLORS } from "@/lib/room-colors";
 import { NovoAgendamentoModal } from "./NovoAgendamentoModal";
 import { CancelarAgendamentoModal } from "./CancelarAgendamentoModal";
@@ -106,9 +106,6 @@ function BookingFormModal({
   const conflict = findConflict(startTime, durationBlocks);
   // Um agendamento antigo com departamento fora da lista (ex.: removido do enum)
   // continua editável: entra como opção extra para não sumir do select.
-  const departmentOptions: string[] = (DEPARTAMENTOS as readonly string[]).includes(department)
-    ? [...DEPARTAMENTOS]
-    : [department, ...DEPARTAMENTOS];
   const slotError = isSlotValido(startTime, endTime) ? null : getSlotError(startTime, endTime);
 
   // Issue #86: almoço da Sala Verde (11h–14h), mesma regra e mensagem da API.
@@ -151,25 +148,12 @@ function BookingFormModal({
               required
             />
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="departamento-select" className="text-caption font-medium text-neutral-700">
-                Departamento
-              </label>
-              <select
+              <DepartamentoCombobox
                 id="departamento-select"
-                className={SELECT_CLASSES}
                 value={department}
-                onChange={(e) => setDepartment(e.target.value)}
                 required
-              >
-                <option value="" disabled>
-                  Selecione
-                </option>
-                {departmentOptions.map((op) => (
-                  <option key={op} value={op}>
-                    {op}
-                  </option>
-                ))}
-              </select>
+                onChange={setDepartment}
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="horario-inicio" className="text-caption font-medium text-neutral-700">
