@@ -427,7 +427,7 @@ export default function Home() {
           booking={editTarget}
           existingBookings={bookingsByRoomDate[editTarget.roomId]?.[editTarget.date] ?? []}
           externalError={editError}
-          onSave={async (booking) => {
+          onSave={async (booking, credencial) => {
             try {
               await editarAgendamentoMutation.mutateAsync({
                 id: booking.id,
@@ -438,6 +438,7 @@ export default function Home() {
                   departamento: booking.department,
                   horaInicio: booking.startTime,
                   horaFim: booking.endTime,
+                  senha: credencial,
                 },
               });
             } catch (err) {

@@ -52,7 +52,7 @@ export interface EditarAgendamentoModalProps {
   initialStartTime?: string;
   booking?: Booking;
   existingBookings: Booking[];
-  onSave: (booking: Booking) => void | Promise<void>;
+  onSave: (booking: Booking, credencial: string) => void | Promise<void>;
   onClose: () => void;
   externalError?: string | null;
 }
@@ -69,6 +69,9 @@ export function EditarAgendamentoModal({
   externalError,
 }: EditarAgendamentoModalProps) {
   const slots = generateTimeSlots();
+  // Issue #95: a edição exige a credencial da reserva (senha, ou o departamento
+  // cadastrado nas reservas legadas sem hash). Na criação não há credencial.
+  const exigeCredencial = mode === "edit";
 
   // Em edições o próprio agendamento é ignorado (`booking?.id`).
   const findConflict = (candidateStart: string, blocks: number): Booking | undefined =>
@@ -85,8 +88,10 @@ export function EditarAgendamentoModal({
       department: booking?.department ?? "",
       startTime: booking?.startTime ?? initialStartTime ?? slots[0].startTime,
       durationBlocks: getInitialBlocks(booking),
+      credencial: "",
     },
     onSubmit: async ({ value }) => {
+      if (exigeCredencial && value.credencial.trim() === "") return;
       const nextEndTime = computeEndTime(value.startTime, value.durationBlocks);
       const nextConflict = findConflict(value.startTime, value.durationBlocks);
       const nextSlotError = isSlotValido(value.startTime, nextEndTime)
@@ -107,18 +112,22 @@ export function EditarAgendamentoModal({
           date,
         } as Booking);
 
-      await onSave({
-        ...base,
-        name: value.name,
-        department: value.department,
-        startTime: value.startTime,
-        endTime: nextEndTime,
-      });
+      await onSave(
+        {
+          ...base,
+          name: value.name,
+          department: value.department,
+          startTime: value.startTime,
+          endTime: nextEndTime,
+        },
+        value.credencial.trim()
+      );
     },
   });
 
   const startTime = useStore(form.store, (s) => s.values.startTime);
   const durationBlocks = useStore(form.store, (s) => s.values.durationBlocks);
+  const credencial = useStore(form.store, (s) => s.values.credencial);
 
   const startIndex = slots.findIndex((s) => s.startTime === startTime);
   const maxBlocks = slots.length - startIndex;
@@ -269,6 +278,21 @@ export function EditarAgendamentoModal({
             <p className="text-tiny text-neutral-600 tabular-nums">
               Novo horário: {startTime} – {endTime}
             </p>
+            {exigeCredencial && (
+              <form.Field name="credencial">
+                {(field) => (
+                  <Input
+                    label="Senha para editar"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    maxLength={64}
+                    autoComplete="off"
+                    helperText="Reservas antigas, criadas antes da senha, autorizam a edição informando o departamento cadastrado."
+                  />
+                )}
+              </form.Field>
+            )}
             {conflict && (
               <p className="text-tiny font-medium text-danger-700" role="alert">
                 Conflito de horário com o agendamento de {conflict.name} das {conflict.startTime}{" "}
@@ -316,7 +340,8 @@ export function EditarAgendamentoModal({
                     !!conflict ||
                     slotError !== null ||
                     !!almocoError ||
-                    pastError !== null
+                    pastError !== null ||
+                    (exigeCredencial && credencial.trim() === "")
                   }
                   className="w-full sm:w-auto"
                 >
