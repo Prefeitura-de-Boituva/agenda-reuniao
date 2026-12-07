@@ -106,14 +106,23 @@ describe("Responsividade e Acessibilidade", () => {
         expect(390 - rect.right).to.be.at.least(16);
         expect(844 - rect.bottom).to.be.at.least(64);
       });
-      cy.get("button[aria-label='Próximo dia']").then(($btn) => {
+      cy.get("button[aria-label='Próxima semana']").then(($btn) => {
         expect($btn[0].getBoundingClientRect().height).to.be.at.least(44);
         expect($btn[0].getBoundingClientRect().width).to.be.at.least(44);
       });
+      cy.get("[role='tablist'][aria-label='Dias da semana'] [role='tab']").should("have.length", 5);
     });
 
     it("abre Bottom Sheet de agendamento pelo FAB e Picker full-height de departamentos no mobile", () => {
       cy.visit("/grade");
+      cy.get("[data-testid='mobile-slots-scroll']").should("be.visible").then(($panel) => {
+        const style = window.getComputedStyle($panel[0]);
+        expect(style.overflowY).to.eq("auto");
+        expect($panel[0].getBoundingClientRect().bottom).to.be.at.most(844);
+      });
+      cy.window().then((win) => {
+        expect(win.document.documentElement.scrollHeight).to.be.at.most(win.innerHeight + 1);
+      });
       repetirAte(
         "[role='dialog']",
         () => cy.get("[data-testid='mobile-agendar-fab']").click(),
@@ -131,6 +140,29 @@ describe("Responsividade e Acessibilidade", () => {
         .click();
 
       cy.get("[role='dialog'] #departamento-select").should("contain.text", "SAGEP-AGS-DRH");
+    });
+
+    it("mantem a Home limpa no padrão da Grade e abre agendamento direto sem scroll", () => {
+      cy.visit("/");
+      cy.get("[role='group'][aria-label='Selecionar sala'] button")
+        .should("have.length.at.least", 2);
+      cy.get("[role='group'][aria-label='Selecionar sala']")
+        .contains("button", "Sala Amarela")
+        .click()
+        .should("have.attr", "aria-pressed", "true");
+
+      // Confirma que o card principal da Agenda já aparece visível acima da dobra (sem scroll)
+      cy.contains("h2", "Sala Amarela").then(($heading) => {
+        expect($heading[0].getBoundingClientRect().bottom).to.be.lessThan(700);
+      });
+
+      repetirAte(
+        "[role='dialog']",
+        () => cy.get("[data-testid='mobile-agendar-fab']").click(),
+        "tentativas de abrir Novo Agendamento direto na Home"
+      );
+      cy.location("pathname").should("eq", "/");
+      cy.get("[role='dialog'] #sala-select").should("have.value", "Sala Amarela");
     });
 
     it("mantem layout integro em orientacao landscape mobile (844x390)", () => {

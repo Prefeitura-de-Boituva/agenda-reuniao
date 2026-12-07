@@ -1,5 +1,12 @@
 export { ScheduleGrid } from "./ScheduleGrid";
 export type { ScheduleGridProps } from "./ScheduleGrid";
+export { WeekDayStrip } from "./WeekDayStrip";
+export type { WeekDayStripProps } from "./WeekDayStrip";
 export { DetalhesAgendamentoSheet } from "./DetalhesAgendamentoSheet";
 export type { DetalhesAgendamentoSheetProps } from "./DetalhesAgendamentoSheet";
+export { EditarAgendamentoModal } from "./EditarAgendamentoModal";
+export type { EditarAgendamentoModalProps } from "./EditarAgendamentoModal";
+export { NovoAgendamentoModal } from "./NovoAgendamentoModal";
+export type { NovoAgendamentoModalProps } from "./NovoAgendamentoModal";
+export { CancelarAgendamentoModal } from "./CancelarAgendamentoModal";
 export { default } from "./ScheduleGrid";

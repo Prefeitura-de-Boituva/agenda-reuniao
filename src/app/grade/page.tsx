@@ -152,7 +152,7 @@ function GradeContent() {
     });
 
   return (
-    <div className="min-h-dvh w-full">
+    <div className="flex min-h-0 w-full flex-1 flex-col md:block">
       <ScheduleGrid
         bookings={bookings}
         isLoading={isLoading}

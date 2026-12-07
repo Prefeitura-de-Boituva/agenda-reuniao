@@ -24,21 +24,21 @@ interface RoomColor {
 
 export const ROOM_COLORS: Record<Room["id"], RoomColor> = {
   "sala-azul": {
-    bg: "bg-primary-500",
+    bg: "bg-primary-700",
     text: "text-white",
-    border: "border-primary-500",
+    border: "border-primary-700",
     label: "text-primary-700",
   },
   "sala-verde": {
-    bg: "bg-success-500",
+    bg: "bg-success-700",
     text: "text-white",
-    border: "border-success-500",
+    border: "border-success-700",
     label: "text-success-700",
   },
   "sala-amarela": {
     bg: "bg-warning-500",
     text: "text-neutral-900",
-    border: "border-warning-500",
+    border: "border-warning-600",
     label: "text-warning-700",
   },
 };
