@@ -1,3 +1,5 @@
+import type { AgendamentoApi } from "./bookings";
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -17,6 +19,32 @@ async function lerErro(response: Response, fallback: string): Promise<never> {
     // corpo não-JSON → usa a mensagem padrão
   }
   throw new ApiError(response.status, message);
+}
+
+export interface DadosCriacao {
+  nome: string;
+  departamento: string;
+  sala: string;
+  data: string;
+  horaInicio: string;
+  horaFim: string;
+  senha: string;
+}
+
+export async function criarAgendamento(dados: DadosCriacao): Promise<AgendamentoApi> {
+  const response = await fetch("/api/agendamentos", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(dados),
+  });
+
+  if (!response.ok) {
+    await lerErro(response, "Não foi possível salvar o agendamento.");
+  }
+
+  return (await response.json()) as AgendamentoApi;
 }
 
 /**
@@ -54,7 +82,10 @@ export interface DadosEdicao {
 }
 
 /** Sala e data não são editáveis: a API mantém os valores gravados. */
-export async function editarAgendamento(id: string, dados: DadosEdicao) {
+export async function editarAgendamento(
+  id: string,
+  dados: DadosEdicao
+): Promise<AgendamentoApi> {
   const response = await fetch(`/api/agendamentos/${id}`, {
     method: "PUT",
     headers: {
@@ -67,5 +98,5 @@ export async function editarAgendamento(id: string, dados: DadosEdicao) {
     await lerErro(response, "Erro ao editar agendamento");
   }
 
-  return response.json();
+  return (await response.json()) as AgendamentoApi;
 }
