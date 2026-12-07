@@ -13,6 +13,7 @@ type AgendamentoRecord = {
   horaInicio: string;
   horaFim: string;
   criadoEm: string;
+  cancelamentoSenha: string | null;
 };
 
 /**
@@ -54,6 +55,7 @@ vi.mock("@/prisma/db", () => ({
 }));
 
 import { PUT } from "../../../src/app/api/agendamentos/[id]/route";
+import { gerarHashSenha } from "@/lib/senhaCancelamento";
 import { MSG_CONFLITO_HORARIO } from "../../prisma/errors";
 
 const AGENDAMENTO: AgendamentoRecord = {
@@ -65,13 +67,22 @@ const AGENDAMENTO: AgendamentoRecord = {
   horaInicio: "10:00",
   horaFim: "11:00",
   criadoEm: "2026-09-19T10:00:00.000Z",
+  cancelamentoSenha: null, // preenchido no beforeEach com o hash real
 };
+
+/**
+ * O `await` no topo do módulo roda antes dos `useFakeTimers`, então o scrypt
+ * não depende de relógio nenhum (mesmo padrão de cancelar-agendamento.test.ts).
+ */
+const senhaDaReserva = "senha-de-teste";
+const hashDaReserva = await gerarHashSenha(senhaDaReserva);
 
 const corpoValido = {
   nome: "Reunião remarcada",
   departamento: "Secretaria Municipal Obras Públicas",
   horaInicio: "14:00",
   horaFim: "15:30",
+  senha: senhaDaReserva,
 };
 
 const put = async (body: unknown, id = AGENDAMENTO.id) => {
@@ -86,7 +97,7 @@ const put = async (body: unknown, id = AGENDAMENTO.id) => {
 
 beforeEach(() => {
   _store.length = 0;
-  _store.push({ ...AGENDAMENTO });
+  _store.push({ ...AGENDAMENTO, cancelamentoSenha: hashDaReserva });
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-09-21T07:00:00.000Z"));
 });
@@ -111,6 +122,10 @@ describe("PUT /api/agendamentos/[id]", () => {
         horaFim: "15:30",
       });
       expect(_store[0].horaInicio).toBe("14:00");
+      // A resposta pública nunca expõe o hash, e a edição não pode apagá-lo:
+      // sem ele a reserva cairia no caminho legado de credencial.
+      expect(json.cancelamentoSenha).toBeUndefined();
+      expect(_store[0].cancelamentoSenha).toBe(hashDaReserva);
     });
 
     it("ignora sala e data vindas no corpo: não se muda a reserva de sala", async () => {
@@ -138,6 +153,7 @@ describe("PUT /api/agendamentos/[id]", () => {
 
     it("não conflita com a própria reserva ao manter o horário", async () => {
       const { status, json } = await put({
+        ...corpoValido,
         nome: "Só o nome mudou",
         departamento: "Chefia de Gabinete",
         horaInicio: "10:00",
@@ -299,6 +315,67 @@ describe("PUT /api/agendamentos/[id]", () => {
 
       expect(status).toBe(200);
       expect(_store[0].departamento).toBe(departamento);
+    });
+  });
+
+  describe("403 – credencial da edição (#95)", () => {
+    it("recusa senha incorreta e não grava nada", async () => {
+      const { status, json } = await put({ ...corpoValido, senha: "senha-de-outra-pessoa" });
+
+      expect(status).toBe(403);
+      expect(json.error).toBe("Senha incorreta para editar este agendamento.");
+      expect(_store[0].nome).toBe("Reunião original");
+    });
+
+    it("recusa edição sem enviar senha", async () => {
+      const { senha, ...semCredencial } = corpoValido;
+      void senha;
+      const { status, json } = await put(semCredencial);
+
+      expect(status).toBe(403);
+      expect(json.error).toBe("Senha incorreta para editar este agendamento.");
+    });
+
+    it("aceita a senha digitada em caixa alta (normalizada no servidor)", async () => {
+      const { status } = await put({ ...corpoValido, senha: senhaDaReserva.toUpperCase() });
+
+      expect(status).toBe(200);
+    });
+
+    it("não libera a edição pelo departamento cadastrado quando a reserva tem senha", async () => {
+      // O departamento está à vista na grade; com hash gravado ele deixa de
+      // servir como credencial (mesma regra do cancelamento).
+      const { status } = await put({ ...corpoValido, senha: AGENDAMENTO.departamento });
+
+      expect(status).toBe(403);
+      expect(_store[0].nome).toBe("Reunião original");
+    });
+
+    describe("reserva legada sem hash", () => {
+      beforeEach(() => {
+        _store[0].cancelamentoSenha = null;
+      });
+
+      it("edita quando a credencial confere com o departamento cadastrado, mesmo trocando o destino", async () => {
+        const { status } = await put({
+          ...corpoValido,
+          senha: "CHEFIA DE GABINETE", // equivalente: caixa e acentos ignorados
+        });
+
+        expect(status).toBe(200);
+        expect(_store[0].departamento).toBe(corpoValido.departamento);
+      });
+
+      it("recusa quando a credencial não é o departamento cadastrado", async () => {
+        const { status, json } = await put({
+          ...corpoValido,
+          senha: "Secretaria Municipal Obras Públicas", // é o destino, não a origem
+        });
+
+        expect(status).toBe(403);
+        expect(json.error).toBe("Departamento não autorizado a editar este agendamento.");
+        expect(_store[0].departamento).toBe(AGENDAMENTO.departamento);
+      });
     });
   });
 });

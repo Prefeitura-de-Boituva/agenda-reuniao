@@ -259,6 +259,12 @@ describe("UI — Edição: bloqueio de almoço e selection de departamento", () 
       .should("contain.text", "Dívida Ativa");
 
     cy.get("[role='dialog'] #departamento-select").select(COMITE);
+    // Issue #95: a edição exige a senha cadastrada na criação; sem ela o Salvar
+    // fica desabilitado e a API responderia 403.
+    cy.get("[role='dialog']")
+      .contains("label", "Senha para editar")
+      .invoke("attr", "for")
+      .then((id) => cy.get(`[id="${id}"]`).type(SENHA));
     cy.contains("button", "Salvar").click();
     cy.wait("@editar").its("response.statusCode").should("eq", 200);
 

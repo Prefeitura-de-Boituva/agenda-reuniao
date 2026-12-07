@@ -47,7 +47,7 @@ interface BookingFormModalProps {
   initialStartTime?: string;
   booking?: Booking;
   existingBookings: Booking[];
-  onSave: (booking: Booking) => void | Promise<void>;
+  onSave: (booking: Booking, credencial: string) => void | Promise<void>;
   onClose: () => void;
   externalError?: string | null;
 }
@@ -80,6 +80,10 @@ function BookingFormModal({
   });
   const [durationBlocks, setDurationBlocks] = useState(initialBlocks);
   const [saving, setSaving] = useState(false);
+  // Issue #95: a edição exige a credencial da reserva (senha, ou o departamento
+  // cadastrado nas reservas legadas sem hash). Na criação não há credencial.
+  const [credencial, setCredencial] = useState("");
+  const exigeCredencial = mode === "edit";
 
   const startIndex = slots.findIndex((s) => s.startTime === startTime);
   const maxBlocks = slots.length - startIndex;
@@ -118,6 +122,7 @@ function BookingFormModal({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (exigeCredencial && credencial.trim() === "") return;
     if (conflict || slotError || almocoError || pastError || saving) return;
     const base =
       booking ??
@@ -130,7 +135,7 @@ function BookingFormModal({
     try {
       // `onSave` grava no servidor antes de atualizar a grade; se falhar, o
       // modal continua aberto com o erro em `externalError`.
-      await onSave({ ...base, name, department, startTime, endTime });
+      await onSave({ ...base, name, department, startTime, endTime }, credencial.trim());
     } finally {
       setSaving(false);
     }
@@ -208,6 +213,16 @@ function BookingFormModal({
             <p className="text-tiny text-neutral-500">
               Novo horário: {startTime} – {endTime}
             </p>
+            {exigeCredencial && (
+              <Input
+                label="Senha para editar"
+                value={credencial}
+                onChange={(e) => setCredencial(e.target.value)}
+                maxLength={64}
+                autoComplete="off"
+                helperText="Reservas antigas, criadas antes da senha, autorizam a edição informando o departamento cadastrado."
+              />
+            )}
             {conflict && (
               <p className="text-tiny font-medium text-danger-700">
                 Conflito de horário com o agendamento de {conflict.name} das {conflict.startTime} às{' '}
@@ -241,7 +256,14 @@ function BookingFormModal({
             </Button>
             <Button
               type="submit"
-              disabled={saving || !!conflict || slotError !== null || !!almocoError || pastError !== null}
+              disabled={
+                saving ||
+                !!conflict ||
+                slotError !== null ||
+                !!almocoError ||
+                pastError !== null ||
+                (exigeCredencial && credencial.trim() === "")
+              }
             >
               {saving ? "Salvando…" : mode === "create" ? "Agendar" : "Salvar"}
             </Button>
@@ -719,7 +741,7 @@ export function ScheduleGrid({
           booking={editTarget}
           existingBookings={bookings[editTarget.date] ?? []}
           externalError={editError}
-          onSave={async (booking) => {
+          onSave={async (booking, credencial) => {
             // A edição é gravada no banco antes de atualizar a grade: sem isso a
             // reserva editada só existia no navegador de quem editou e a tela
             // inicial continuava contando o horário antigo.
@@ -729,6 +751,7 @@ export function ScheduleGrid({
                 departamento: booking.department,
                 horaInicio: booking.startTime,
                 horaFim: booking.endTime,
+                senha: credencial,
               });
             } catch (err) {
               // 404 = a reserva não existe mais no servidor (cancelada em outra

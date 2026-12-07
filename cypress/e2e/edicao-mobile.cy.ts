@@ -106,6 +106,11 @@ describe("Edição de agendamento no celular", () => {
       .contains("label", "Nome")
       .invoke("attr", "for")
       .then((id) => cy.get(`[id="${id}"]`).clear().type(NOME_EDITADO));
+    // Issue #95: a edição exige a senha cadastrada na criação da reserva.
+    cy.get("[role='dialog']")
+      .contains("label", "Senha para editar")
+      .invoke("attr", "for")
+      .then((id) => cy.get(`[id="${id}"]`).type(SENHA));
     cy.get("[role='dialog']").contains("button", "Salvar").click();
 
     cy.wait("@editar").its("response.statusCode").should("eq", 200);

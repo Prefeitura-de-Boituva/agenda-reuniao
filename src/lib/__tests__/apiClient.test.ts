@@ -75,6 +75,7 @@ describe("editarAgendamento", () => {
     departamento: "Chefia de Gabinete",
     horaInicio: "14:00",
     horaFim: "15:30",
+    senha: "senha-de-teste",
   };
 
   it("chama PUT /api/agendamentos/[id] com os campos editáveis", async () => {

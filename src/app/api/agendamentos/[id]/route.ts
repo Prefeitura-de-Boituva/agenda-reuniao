@@ -5,6 +5,7 @@ import { temConflito } from "@/lib/conflict";
 import {
   getErroCamposObrigatorios,
   getSlotError,
+  isMesmoDepartamento,
   isPastToday,
   isSlotValido,
   jaPassou,
@@ -169,6 +170,28 @@ export async function PUT(
     const erroAlmoco = getErroAlmocoSalaVerde(agendamento.sala, horaInicio, horaFim);
     if (erroAlmoco) {
       return Response.json({ error: erroAlmoco }, { status: 400 });
+    }
+
+    // Issue #95: a edição usa a mesma credencial do cancelamento, transportada no
+    // campo `senha`. Reservas com hash exigem a senha; as legadas (sem hash)
+    // conferem o departamento cadastrado — o `departamento` do corpo não serve
+    // como credencial aqui porque é justamente o valor novo que será gravado.
+    const senha = typeof (body as Record<string, unknown>).senha === "string"
+      ? ((body as Record<string, unknown>).senha as string)
+      : "";
+    if (agendamento.cancelamentoSenha) {
+      const autorizada = await confereSenha(senha, agendamento.cancelamentoSenha);
+      if (!autorizada) {
+        return Response.json(
+          { error: "Senha incorreta para editar este agendamento." },
+          { status: 403 }
+        );
+      }
+    } else if (!isMesmoDepartamento(agendamento.departamento, senha)) {
+      return Response.json(
+        { error: "Departamento não autorizado a editar este agendamento." },
+        { status: 403 }
+      );
     }
 
     const dados = {
