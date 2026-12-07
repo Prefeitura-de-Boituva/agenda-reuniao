@@ -91,9 +91,201 @@
 }
 
 body {
-  min-height: 100vh;
-  min-width: 100vw;
+  min-height: 100dvh;
+  width: 100%;
   color: var(--foreground);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+::selection {
+  background-color: var(--color-primary-100);
+  color: var(--color-primary-900);
+}
+
+a,
+button,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ==========================================================================
+   Motion system — feedback tátil (100-150ms), overlays (enter 260ms / exit 180ms)
+   e continuidade de troca de página/dia (220ms). Sempre GPU-composited.
+   ========================================================================== */
+
+@keyframes sheet-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sheet-exit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+  }
+}
+
+@keyframes overlay-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlay-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes day-slide-next {
+  from {
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes day-slide-prev {
+  from {
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fab-enter {
+  from {
+    transform: translate3d(0, 12px, 0) scale(0.94);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tap-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(29 78 216 / 0.28);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgb(29 78 216 / 0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-enter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-sheet-down {
+  animation: sheet-exit 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-fade-in {
+  animation: overlay-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-out {
+  animation: overlay-exit 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-page-enter {
+  animation: page-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-day-next {
+  animation: day-slide-next 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-day-prev {
+  animation: day-slide-prev 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fab-enter {
+  animation: fab-enter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Micro-interação tátil reutilizável para botões, pills e cards clicáveis */
+.tap-feedback {
+  transition:
+    transform 130ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease;
+}
+
+.tap-feedback:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.tap-feedback-primary:active:not(:disabled) {
+  transform: scale(0.95);
+  animation: tap-pulse 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up,
+  .animate-sheet-down,
+  .animate-page-enter,
+  .animate-day-next,
+  .animate-day-prev,
+  .animate-fab-enter {
+    animation-name: overlay-enter;
+    animation-duration: 120ms;
+  }
+  .animate-sheet-down,
+  .animate-fade-out {
+    animation-name: overlay-exit;
+    animation-duration: 100ms;
+  }
+  .tap-feedback:active:not(:disabled),
+  .tap-feedback-primary:active:not(:disabled) {
+    transform: none;
+    animation: none;
+  }
 }

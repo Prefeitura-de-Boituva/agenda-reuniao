@@ -17,6 +17,8 @@ function repetirAte(condicao: string, clique: () => void, rotulo: string) {
 describe("Responsividade e Acessibilidade", () => {
   const viewports = [
     { name: "Mobile 320px", width: 320, height: 568 },
+    { name: "Mobile 375px", width: 375, height: 667 },
+    { name: "Mobile 390px", width: 390, height: 844 },
     { name: "Tablet 768px", width: 768, height: 1024 },
     { name: "Desktop 1024px", width: 1024, height: 768 },
     { name: "Desktop 1440px", width: 1440, height: 900 },
@@ -29,20 +31,36 @@ describe("Responsividade e Acessibilidade", () => {
         cy.visit("/");
       });
 
-      it("deve carregar a pagina sem erros", () => {
+      it("deve carregar a pagina sem erros e sem overflow horizontal", () => {
         cy.get("body").should("be.visible");
+        cy.window().then((win) => {
+          expect(win.document.documentElement.scrollWidth).to.be.at.most(width + 1);
+        });
       });
 
-      it("header esta visivel e funcional", () => {
+      it("header e navegacao estao visiveis conforme o breakpoint", () => {
         cy.get("header").should("be.visible");
         cy.get("header a").should("have.attr", "href");
+        if (width < 768) {
+          cy.get("nav[aria-label='Navegação mobile']").should("be.visible");
+          cy.get("nav[aria-label='Navegação mobile'] a[aria-current='page']").should("exist");
+          cy.get("[data-testid='mobile-agendar-fab']").should("be.visible");
+          cy.get("nav[aria-label='Navegação principal']").should("not.be.visible");
+        } else {
+          cy.get("nav[aria-label='Navegação principal']").should("be.visible");
+          cy.get("nav[aria-label='Navegação mobile']").should("not.be.visible");
+          cy.get("[data-testid='mobile-agendar-fab']").should("not.be.visible");
+        }
       });
 
       it("grade de horarios esta legivel", () => {
         cy.visit("/grade");
         if (width < 768) {
           cy.get("section[aria-label='Grade de horários por dia']").should("be.visible");
-          cy.get("section[aria-label='Grade de horários por dia'] article").should("have.length", 5);
+          cy.get("[role='tablist'][aria-label='Dias da semana'] [role='tab']").should(
+            "have.length",
+            5
+          );
           cy.get("[data-testid='desktop-table-container']").should("not.be.visible");
         } else {
           cy.get("table").should("be.visible");
@@ -51,68 +69,112 @@ describe("Responsividade e Acessibilidade", () => {
           });
           cy.get("section[aria-label='Grade de horários por dia']").should("not.be.visible");
         }
-        cy.get("table").then(($table) => {
-          if (!$table.is(":visible")) return;
-          const table = $table[0];
-          const wrapper = table.parentElement;
-          expect(wrapper).not.to.equal(null);
-          expect(wrapper!.getBoundingClientRect().width).to.be.at.most(width + 1);
-          expect(table.scrollWidth).to.be.greaterThan(0);
-        });
-      });
-
-      it("modais nao vazam do viewport", () => {
-        cy.get("body").find("*").each(($el) => {
-          const rect = $el[0].getBoundingClientRect();
-          expect(rect.width).to.be.lessThan(width + 10);
+        cy.window().then((win) => {
+          expect(win.document.documentElement.scrollWidth).to.be.at.most(width + 1);
         });
       });
 
       it("navegacao por teclado funciona - foco visivel", () => {
-        // O botão de menu é md:hidden: acima de 768px o foco vai para a nav desktop.
         const seletor =
           width < 768
-            ? "header button[aria-label='Abrir menu']"
+            ? "nav[aria-label='Navegação mobile'] a"
             : "header nav[aria-label='Navegação principal'] a";
         cy.get(seletor).first().focus().should("be.focused");
       });
 
-      it("contrast adequado (WCAG AA)", () => {
+      it("contraste adequado (WCAG AA)", () => {
         cy.injectAxe();
         cy.checkA11y();
       });
     });
   });
 
-  describe("Header Mobile Menu", () => {
+  describe("Fluxo Mobile (BottomNav, Alvos Touch e Picker de Departamento)", () => {
     beforeEach(() => {
-      cy.viewport(320, 568);
+      cy.viewport(390, 844);
+    });
+
+    it("posiciona o FAB Agendar no canto inferior direito com respiro da borda e alvos >= 44px", () => {
       cy.visit("/");
+      cy.get("nav[aria-label='Navegação mobile'] a").each(($link) => {
+        expect($link[0].getBoundingClientRect().height).to.be.at.least(44);
+      });
+      cy.get("[data-testid='mobile-agendar-fab']").then(($fab) => {
+        const rect = $fab[0].getBoundingClientRect();
+        expect(rect.height).to.be.at.least(48);
+        // Afastado da borda direita (>= 16px) e acima da barra inferior (>= 64px)
+        expect(390 - rect.right).to.be.at.least(16);
+        expect(844 - rect.bottom).to.be.at.least(64);
+      });
+      cy.get("button[aria-label='Próxima semana']").then(($btn) => {
+        expect($btn[0].getBoundingClientRect().height).to.be.at.least(44);
+        expect($btn[0].getBoundingClientRect().width).to.be.at.least(44);
+      });
+      cy.get("[role='tablist'][aria-label='Dias da semana'] [role='tab']").should("have.length", 5);
     });
 
-    function abrirMenuMobile() {
+    it("abre Bottom Sheet de agendamento pelo FAB e Picker full-height de departamentos no mobile", () => {
+      cy.visit("/grade");
+      cy.get("[data-testid='mobile-slots-scroll']").should("be.visible").then(($panel) => {
+        const style = window.getComputedStyle($panel[0]);
+        expect(style.overflowY).to.eq("auto");
+        expect($panel[0].getBoundingClientRect().bottom).to.be.at.most(844);
+      });
+      cy.window().then((win) => {
+        expect(win.document.documentElement.scrollHeight).to.be.at.most(win.innerHeight + 1);
+      });
       repetirAte(
-        "#mobile-nav",
-        () => cy.get("button[aria-label='Abrir menu']").click(),
-        "tentativas de abrir o menu mobile"
+        "[role='dialog']",
+        () => cy.get("[data-testid='mobile-agendar-fab']").click(),
+        "tentativas de abrir sheet de novo agendamento pelo FAB"
       );
-    }
 
-    it("botao de menu abre e fecha corretamente", () => {
-      cy.get("button[aria-label='Abrir menu']").should("be.visible");
-      abrirMenuMobile();
-      cy.get("button[aria-label='Fechar menu']").click();
-      // O nav é desmontado ao fechar; "not.be.visible" falharia por elemento inexistente.
-      cy.get("#mobile-nav").should("not.exist");
+      cy.get("[role='dialog'] #departamento-select").click();
+      cy.get('input[role="combobox"][aria-label="Departamento"]')
+        .should("be.visible")
+        .type("SAGEP DRH");
+      cy.get('[role="option"]')
+        .should("have.length.at.least", 1)
+        .first()
+        .should("contain.text", "SAGEP-AGS-DRH")
+        .click();
+
+      cy.get("[role='dialog'] #departamento-select").should("contain.text", "SAGEP-AGS-DRH");
     });
 
-    it("links do menu mobile tem aria-current quando ativos", () => {
-      abrirMenuMobile();
-      cy.get("#mobile-nav a[aria-current='page']").should("exist");
+    it("mantem a Home limpa no padrão da Grade e abre agendamento direto sem scroll", () => {
+      cy.visit("/");
+      cy.get("[role='group'][aria-label='Selecionar sala'] button")
+        .should("have.length.at.least", 2);
+      cy.get("[role='group'][aria-label='Selecionar sala']")
+        .contains("button", "Sala Amarela")
+        .click()
+        .should("have.attr", "aria-pressed", "true");
+
+      // Confirma que o card principal da Agenda já aparece visível acima da dobra (sem scroll)
+      cy.contains("h2", "Sala Amarela").then(($heading) => {
+        expect($heading[0].getBoundingClientRect().bottom).to.be.lessThan(700);
+      });
+
+      repetirAte(
+        "[role='dialog']",
+        () => cy.get("[data-testid='mobile-agendar-fab']").click(),
+        "tentativas de abrir Novo Agendamento direto na Home"
+      );
+      cy.location("pathname").should("eq", "/");
+      cy.get("[role='dialog'] #sala-select").should("have.value", "Sala Amarela");
+    });
+
+    it("mantem layout integro em orientacao landscape mobile (844x390)", () => {
+      cy.viewport(844, 390);
+      cy.visit("/grade");
+      cy.window().then((win) => {
+        expect(win.document.documentElement.scrollWidth).to.be.at.most(845);
+      });
     });
   });
 
-  describe("Modais", () => {
+  describe("Modais Desktop", () => {
     beforeEach(() => {
       cy.viewport(1024, 768);
       cy.visit("/grade");

@@ -31,13 +31,14 @@ export function Toast({ show, onClose, children, className, autoHideMs = 3000 }:
     <div
       role="status"
       aria-live="polite"
+      onClick={onClose}
       className={cn(
-        "fixed right-4 top-4 z-50 flex items-center gap-2 rounded-lg border border-success-200 bg-white px-4 py-3 shadow-card",
+        "fixed inset-x-4 top-[3.5rem] z-50 flex items-center gap-2.5 rounded-xl border border-success-200 bg-white px-4 py-3 shadow-modal animate-sheet-up tap-feedback sm:inset-x-auto sm:right-4 sm:top-4 sm:max-w-sm",
         className
       )}
     >
-      <CheckCircle2 className="size-5 shrink-0 text-success-600" />
-      <span className="text-body font-medium text-neutral-900">{children}</span>
+      <CheckCircle2 className="size-5 shrink-0 text-success-600" aria-hidden="true" />
+      <span className="text-caption sm:text-body font-medium text-neutral-900">{children}</span>
     </div>,
     document.body
   );

@@ -1,131 +1,474 @@
 "use client";
-import { useEffect, useState } from "react";
-import SalaTabs from "@/components/SalaTabs";
-import DateSelector from "@/components/DateSelector";
-import { buttonClasses } from "@/components/ui";
-import { BrandLogo } from "@/components/layout";
-import { applyRoomTint } from "@/lib/room-colors";
-import { ROOMS } from "@/lib/rooms";
-import { useDayBookings } from "@/lib/use-day-bookings";
-import { useHojeAgenda } from "@/lib/use-hoje";
-import { formatDate, parseDate } from "@/lib/schedule";
-import Link from "next/link";
+
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Plus } from "lucide-react";
 import Agenda from "@/components/Agenda";
-
-const SALA_BY_ROOM_ID: Record<string, string> = Object.fromEntries(
-  ROOMS.map((room) => [room.id, room.name])
-);
-
-interface StatCardProps {
-  label: string;
-  value: string;
-  detail: string;
-}
-
-function StatCard({ label, value, detail }: StatCardProps) {
-  return (
-    <div className="rounded-xl bg-white p-5 shadow-card border border-neutral-200">
-      <h2 className="text-h4 font-semibold text-neutral-900 mb-1">{label}</h2>
-      <p className="text-h1 font-bold text-primary">{value}</p>
-      <p className="mt-1 text-xs text-neutral-600">{detail}</p>
-    </div>
-  );
-}
+import {
+  CancelarAgendamentoModal,
+  DetalhesAgendamentoSheet,
+  EditarAgendamentoModal,
+  NovoAgendamentoModal,
+  WeekDayStrip,
+} from "@/components/schedule";
+import { NOVO_AGENDAMENTO_EVENT } from "@/components/layout";
+import { Toast } from "@/components/ui";
+import { ApiError, editarAgendamento } from "@/lib/apiClient";
+import { FUSO_AGENDA, relogioDaAgenda } from "@/lib/fuso";
+import {
+  getAvailableStartSlots,
+  getRoomLiveStatus,
+  type RoomLiveStatus,
+} from "@/lib/homeStatus";
+import { ROOM_COLORS, applyRoomTint } from "@/lib/room-colors";
+import { ROOMS } from "@/lib/rooms";
+import {
+  buildRoomSchedule,
+  formatDate,
+  getWeekDates,
+  getWeekStart,
+  parseDate,
+  shiftDate,
+  toISODate,
+} from "@/lib/schedule";
+import { useWeekBookings } from "@/lib/use-day-bookings";
+import { useHojeAgenda } from "@/lib/use-hoje";
+import type { Booking } from "@/types/schedule";
+import { cn } from "@/lib/utils";
 
 export default function Home() {
   const [selectedRoomId, setSelectedRoomId] = useState<string>(ROOMS[0].id);
-  // Escolha explícita do usuário; "" significa "ainda sem seleção".
   const [escolha, setEscolha] = useState<string>("");
-  // Hoje vem só do navegador: a home é pré-renderizada no build, e semear com
-  // `new Date()` no render congelaria a data do build no HTML estático (#83).
+  const [transitionDir, setTransitionDir] = useState<"next" | "prev" | null>(null);
+
+  const [createTarget, setCreateTarget] = useState<{ date: string; startTime: string } | null>(
+    null
+  );
+  const [detailTarget, setDetailTarget] = useState<Booking | null>(null);
+  const [editTarget, setEditTarget] = useState<Booking | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Hoje vem só do navegador: a home é pré-renderizada no build (#83).
   const hoje = useHojeAgenda();
-  const selectedDate = escolha || hoje;
-  const selectedSala = SALA_BY_ROOM_ID[selectedRoomId] ?? ROOMS[0].name;
+  const anchorDate = escolha || hoje;
+  const selectedRoom = ROOMS.find((r) => r.id === selectedRoomId) ?? ROOMS[0];
 
-  const { stats, bookingsByRoom, isReady, erro } = useDayBookings(selectedDate);
+  const weekStart = useMemo(
+    () => (anchorDate ? getWeekStart(parseDate(anchorDate)) : null),
+    [anchorDate]
+  );
+  const weekDates = useMemo(
+    () => (weekStart ? getWeekDates(weekStart) : []),
+    [weekStart]
+  );
+  const weekISOs = useMemo(() => weekDates.map(toISODate), [weekDates]);
 
-  // Apply light background tint to whole page based on selected room
+  // Se hoje cair no sábado/domingo e o usuário ainda não escolheu dia, seleciona o primeiro dia útil exibido.
+  const selectedDate = useMemo(() => {
+    if (!anchorDate) return "";
+    if (weekISOs.includes(anchorDate)) return anchorDate;
+    return weekISOs[0] ?? anchorDate;
+  }, [anchorDate, weekISOs]);
+
+  const { bookingsByRoomDate, isReady, erro, retry, mergeBooking, removeBooking } =
+    useWeekBookings(weekISOs);
+
   useEffect(() => {
     applyRoomTint(selectedRoomId);
   }, [selectedRoomId]);
 
-  const roomStat = stats.byRoom[selectedRoomId];
-  // Sem resposta da API nenhum número é mostrado: os blocos ficam em traço em
-  // vez de exibir zero, que seria indistinguível de um dia realmente livre.
-  const semDados = !isReady || erro;
-  const loadingDetail = selectedDate
-    ? `Carregando dados de ${formatDate(parseDate(selectedDate))}...`
-    : "Carregando dados do dia...";
-  const erroDetail = "Não foi possível carregar os dados das salas.";
-  const detailSemDados = erro ? erroDetail : loadingDetail;
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), 3000);
+    return () => clearTimeout(id);
+  }, [notice]);
+
+  const activeRoomSchedule = useMemo(() => {
+    if (!weekStart) return null;
+    const roomByDate = bookingsByRoomDate[selectedRoom.id] ?? {};
+    return buildRoomSchedule(selectedRoom, weekStart, (d) => roomByDate[d] ?? []);
+  }, [selectedRoom, weekStart, bookingsByRoomDate]);
+
+  const activeRoomBookings = useMemo(
+    () => (selectedDate ? bookingsByRoomDate[selectedRoom.id]?.[selectedDate] ?? [] : []),
+    [bookingsByRoomDate, selectedRoom.id, selectedDate]
+  );
+
+  const { activeStatus, nextAvailableStart, horaAtualLabel } = useMemo(() => {
+    const now = new Date();
+    const status: RoomLiveStatus | undefined =
+      selectedDate && isReady && !erro
+        ? getRoomLiveStatus(selectedRoom.name, selectedDate, activeRoomBookings, now)
+        : undefined;
+
+    const activeSlots =
+      selectedDate && isReady && !erro
+        ? getAvailableStartSlots(selectedRoom.name, selectedDate, activeRoomBookings, now)
+        : [];
+
+    const relogio = relogioDaAgenda(now);
+    const showNow =
+      Boolean(hoje) &&
+      selectedDate === hoje &&
+      relogio.minutosDoDia >= 8 * 60 &&
+      relogio.minutosDoDia <= 17 * 60;
+
+    return {
+      activeStatus: status,
+      nextAvailableStart: activeSlots[0]?.startTime ?? "08:00",
+      horaAtualLabel: showNow
+        ? `${String(Math.floor(relogio.minutosDoDia / 60)).padStart(2, "0")}:${String(
+            relogio.minutosDoDia % 60
+          ).padStart(2, "0")}`
+        : null,
+    };
+  }, [selectedDate, isReady, erro, selectedRoom.name, activeRoomBookings, hoje]);
+
+  // FAB "+ Agendar" abre o sheet de criação direto na Home na sala e data ativas.
+  useEffect(() => {
+    const handleQuickCreate = () => {
+      const defaultDate = selectedDate && (!hoje || selectedDate >= hoje) ? selectedDate : hoje;
+      if (!defaultDate) return;
+      setCreateTarget({ date: defaultDate, startTime: nextAvailableStart });
+    };
+    window.addEventListener(NOVO_AGENDAMENTO_EVENT, handleQuickCreate);
+    return () => window.removeEventListener(NOVO_AGENDAMENTO_EVENT, handleQuickCreate);
+  }, [selectedDate, hoje, nextAvailableStart]);
+
+  const handleSelectDate = (nextDate: string) => {
+    if (selectedDate && nextDate !== selectedDate) {
+      setTransitionDir(nextDate > selectedDate ? "next" : "prev");
+    }
+    setEscolha(nextDate);
+  };
+
+  const handleNavigateWeek = (days: number) => {
+    if (!selectedDate) return;
+    setTransitionDir(days > 0 ? "next" : "prev");
+    setEscolha(toISODate(shiftDate(parseDate(selectedDate), days)));
+  };
+
+  const handleGoToday = () => {
+    if (!hoje) return;
+    if (selectedDate && hoje !== selectedDate) {
+      setTransitionDir(hoje > selectedDate ? "next" : "prev");
+    }
+    setEscolha(hoje);
+  };
+
+  const handleSelectRoom = (roomId: string) => {
+    if (roomId === selectedRoomId) return;
+    const prevIdx = ROOMS.findIndex((r) => r.id === selectedRoomId);
+    const nextIdx = ROOMS.findIndex((r) => r.id === roomId);
+    setTransitionDir(nextIdx >= prevIdx ? "next" : "prev");
+    setSelectedRoomId(roomId);
+  };
+
+  const gradeHref = selectedDate
+    ? `/grade?date=${selectedDate}&room=${selectedRoomId}`
+    : "/grade";
+
+  const canQuickCreate = Boolean(selectedDate && (!hoje || selectedDate >= hoje));
+  const showHojeButton = Boolean(hoje && selectedDate && selectedDate !== hoje);
 
   return (
-    <div className="flex flex-col gap-8 py-8">
-      <section className="flex flex-col gap-2">
-        <h1 className="text-h2 font-bold text-neutral-900 flex items-center gap-2">
-          <BrandLogo />
-          Agenda de Reuniões
-        </h1>
-        <p className="text-body text-neutral-600">
-          Gerencie as salas e horários de reunião da Prefeitura de Boituva.
-        </p>
-      </section>
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5 sm:gap-4 md:flex-none">
+      {/* Cabeçalho + navegação de semana fixos no topo */}
+      <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2 min-w-0">
+          <CalendarDays className="size-5 shrink-0 text-primary" aria-hidden="true" />
+          <h1 className="text-h4 sm:text-h3 font-semibold text-neutral-900 truncate">
+            Agenda do Dia
+          </h1>
+          {horaAtualLabel && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-100 px-2.5 py-0.5 text-tiny font-semibold text-primary-800 tabular-nums">
+              <Clock className="size-3" aria-hidden="true" />
+              {horaAtualLabel}
+            </span>
+          )}
+        </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard
-          label="Salas de Reunião"
-          value={String(stats.roomCount)}
-          detail={ROOMS.map((room) => room.name).join(", ")}
-        />
-        <StatCard
-          label="Reuniões Hoje"
-          value={semDados ? "—" : String(stats.totalBookings)}
-          detail={semDados ? detailSemDados : `${selectedSala}: ${roomStat?.bookingCount ?? 0}`}
-        />
-        <StatCard
-          label="Horários Ocupados"
-          value={semDados ? "—" : String(stats.totalOccupiedSlots)}
-          detail={
-            semDados
-              ? detailSemDados
-              : `${selectedSala}: ${roomStat?.occupiedSlots ?? 0} de ${roomStat?.totalSlots ?? 0}`
-          }
-        />
-      </section>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-1 items-center justify-between gap-1 rounded-xl border border-neutral-200 bg-white p-1 shadow-card sm:flex-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:gap-2">
+            <button
+              type="button"
+              onClick={() => handleNavigateWeek(-7)}
+              aria-label="Semana anterior"
+              className="flex size-11 sm:size-10 shrink-0 items-center justify-center rounded-lg border border-transparent sm:border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 active:bg-neutral-100 tap-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            >
+              <ChevronLeft className="size-5 sm:size-4" aria-hidden="true" />
+            </button>
+            <div className="px-2 py-1 text-center text-caption font-semibold text-neutral-800 tabular-nums sm:px-3 sm:py-2 sm:font-medium sm:text-neutral-700">
+              {weekDates.length > 0
+                ? `${weekDates[0].toLocaleDateString("pt-BR", {
+                    timeZone: FUSO_AGENDA,
+                    day: "2-digit",
+                    month: "2-digit",
+                  })} – ${weekDates[weekDates.length - 1].toLocaleDateString("pt-BR", {
+                    timeZone: FUSO_AGENDA,
+                    day: "2-digit",
+                    month: "2-digit",
+                  })}`
+                : "—"}
+            </div>
+            <button
+              type="button"
+              onClick={() => handleNavigateWeek(7)}
+              aria-label="Próxima semana"
+              className="flex size-11 sm:size-10 shrink-0 items-center justify-center rounded-lg border border-transparent sm:border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 active:bg-neutral-100 tap-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            >
+              <ChevronRight className="size-5 sm:size-4" aria-hidden="true" />
+            </button>
+          </div>
 
-      <SalaTabs
-        selectedSala={selectedSala}
-        onSelect={(sala) => {
-          const room = ROOMS.find((r) => r.name === sala);
-          if (room) setSelectedRoomId(room.id);
-        }}
-        className="mb-4"
-      />
-      <div className="flex flex-wrap items-end gap-4">
-        <DateSelector
-          selectedDate={selectedDate}
-          todayISO={hoje}
-          onDateChange={setEscolha}
-          className="flex-1"
-        />
-        <Link
-          href={
-            selectedDate
-              ? `/grade?date=${selectedDate}&room=${selectedRoomId}`
-              : "/grade"
-          }
-          className={buttonClasses({ variant: "primary", size: "md" })}
-        >
-          Ver na Grade de Horários
-        </Link>
+          {showHojeButton && (
+            <button
+              type="button"
+              onClick={handleGoToday}
+              className="inline-flex min-h-11 sm:min-h-10 items-center rounded-xl sm:rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-caption font-semibold sm:font-medium text-primary-700 tap-feedback hover:bg-primary-100 active:bg-primary-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+            >
+              Hoje
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={!canQuickCreate}
+            onClick={() =>
+              selectedDate &&
+              setCreateTarget({ date: selectedDate, startTime: nextAvailableStart })
+            }
+            className="hidden md:inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-caption font-medium text-neutral-700 tap-feedback hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 disabled:opacity-50"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Novo agendamento
+          </button>
+        </div>
       </div>
 
+      {/* Seletor de sala idêntico ao de /grade */}
+      <div
+        role="group"
+        aria-label="Selecionar sala"
+        className={cn(
+          "grid shrink-0 gap-2 sm:flex sm:flex-wrap sm:items-center",
+          ROOMS.length === 2 ? "grid-cols-2" : "grid-cols-3"
+        )}
+      >
+        {ROOMS.map((room) => {
+          const isSelected = room.id === selectedRoomId;
+          const color = ROOM_COLORS[room.id] ?? ROOM_COLORS["sala-verde"];
+          const count =
+            isReady && !erro && selectedDate
+              ? (bookingsByRoomDate[room.id]?.[selectedDate]?.length ?? 0)
+              : null;
+          return (
+            <button
+              key={room.id}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => handleSelectRoom(room.id)}
+              className={cn(
+                "flex min-h-11 sm:min-h-10 items-center justify-center gap-2 rounded-xl sm:rounded-lg px-3 py-2 text-caption font-semibold sm:px-4 sm:font-medium tap-feedback focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-1",
+                isSelected
+                  ? cn(color.bg, color.border, color.text, "border shadow-card")
+                  : "border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+              )}
+            >
+              <span>{room.name}</span>
+              {count !== null && (
+                <span
+                  className={cn(
+                    "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none",
+                    isSelected
+                      ? "bg-black/15 text-current"
+                      : "bg-neutral-100 text-neutral-700"
+                  )}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Faixa de dias da semana — mesmo componente de /grade */}
+      {activeRoomSchedule && (
+        <div className="flex shrink-0 flex-col gap-1.5">
+          <WeekDayStrip
+            dates={activeRoomSchedule.dates}
+            selectedDate={selectedDate}
+            todayISO={hoje}
+            roomName={selectedRoom.name}
+            slotsByDate={activeRoomSchedule.slotsByDate}
+            onSelectDate={handleSelectDate}
+          />
+          <p
+            data-testid="home-selected-date"
+            className="px-0.5 text-caption font-medium text-neutral-700 first-letter:uppercase"
+          >
+            {selectedDate ? formatDate(parseDate(selectedDate)) : ""}
+          </p>
+        </div>
+      )}
+
+      {/* Card único da agenda do dia */}
       <Agenda
-        selectedSala={selectedSala}
-        bookings={bookingsByRoom[selectedRoomId] ?? []}
+        selectedSala={selectedRoom.name}
+        bookings={activeRoomBookings}
         isLoading={!isReady}
         hasError={erro}
+        onRetry={retry}
+        liveStatus={activeStatus}
+        onSelectBooking={(booking) => setDetailTarget(booking)}
+        onQuickCreate={() =>
+          selectedDate &&
+          setCreateTarget({ date: selectedDate, startTime: nextAvailableStart })
+        }
+        canQuickCreate={canQuickCreate}
+        gradeHref={gradeHref}
+        transitionKey={`${selectedRoom.id}-${selectedDate}`}
+        transitionDir={transitionDir}
       />
+
+      {/* Bottom Sheet de Detalhes */}
+      {detailTarget && (
+        <DetalhesAgendamentoSheet
+          booking={detailTarget}
+          onEdit={(booking) => {
+            setDetailTarget(null);
+            setEditTarget(booking);
+          }}
+          onCancelBooking={(booking) => {
+            setDetailTarget(null);
+            setDeleteTarget(booking);
+          }}
+          onClose={() => setDetailTarget(null)}
+        />
+      )}
+
+      {/* Modal / Sheet de Novo Agendamento */}
+      {createTarget && (
+        <NovoAgendamentoModal
+          open={true}
+          onClose={() => {
+            setCreateTarget(null);
+            setCreateError(null);
+          }}
+          onConfirm={async (data) => {
+            try {
+              const res = await fetch("/api/agendamentos", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  nome: data.nome,
+                  departamento: data.departamento,
+                  senha: data.senha,
+                  sala: data.sala,
+                  data: data.data,
+                  horaInicio: data.inicio,
+                  horaFim: data.fim,
+                }),
+              });
+              if (!res.ok) {
+                const err = await res.json();
+                if (err?.error) {
+                  setCreateError(err.error);
+                } else if (res.status === 409) {
+                  setCreateError("Horário conflita com agendamento existente");
+                } else {
+                  setCreateError("Erro ao criar agendamento.");
+                }
+                return false;
+              }
+              const created = (await res.json()) as { id?: string };
+              const targetRoom =
+                ROOMS.find((room) => room.name === data.sala) ?? selectedRoom;
+              mergeBooking({
+                id: created.id ?? crypto.randomUUID(),
+                roomId: targetRoom.id,
+                date: data.data,
+                startTime: data.inicio,
+                endTime: data.fim,
+                name: data.nome,
+                department: data.departamento,
+              });
+              if (targetRoom.id !== selectedRoomId) setSelectedRoomId(targetRoom.id);
+              if (data.data !== selectedDate) setEscolha(data.data);
+              setCreateTarget(null);
+              setCreateError(null);
+              setNotice("Sua reunião foi agendada!");
+              return true;
+            } catch {
+              setCreateError("Erro ao criar agendamento.");
+              return false;
+            }
+          }}
+          salaInicial={selectedRoom.name}
+          dataInicial={createTarget.date}
+          horarioInicial={createTarget.startTime}
+          existingBookings={activeRoomBookings}
+          externalError={createError}
+        />
+      )}
+
+      {/* Modal / Sheet de Edição */}
+      {editTarget && (
+        <EditarAgendamentoModal
+          mode="edit"
+          room={ROOMS.find((r) => r.id === editTarget.roomId) ?? selectedRoom}
+          date={editTarget.date}
+          booking={editTarget}
+          existingBookings={bookingsByRoomDate[editTarget.roomId]?.[editTarget.date] ?? []}
+          externalError={editError}
+          onSave={async (booking, credencial) => {
+            try {
+              await editarAgendamento(booking.id, {
+                nome: booking.name,
+                departamento: booking.department,
+                horaInicio: booking.startTime,
+                horaFim: booking.endTime,
+                senha: credencial,
+              });
+            } catch (err) {
+              if (!(err instanceof ApiError && err.status === 404)) {
+                setEditError(
+                  err instanceof Error ? err.message : "Não foi possível salvar a edição."
+                );
+                return;
+              }
+            }
+            setEditError(null);
+            mergeBooking(booking);
+            setEditTarget(null);
+            setNotice("Editado com sucesso!");
+          }}
+          onClose={() => {
+            setEditTarget(null);
+            setEditError(null);
+          }}
+        />
+      )}
+
+      {/* Modal / Sheet de Cancelamento */}
+      {deleteTarget && (
+        <CancelarAgendamentoModal
+          booking={deleteTarget}
+          onConfirm={(id, date) => {
+            removeBooking(id, deleteTarget.roomId, date);
+            setNotice("Agendamento cancelado com sucesso!");
+            setDeleteTarget(null);
+          }}
+          onClose={() => setDeleteTarget(null)}
+        />
+      )}
+
+      <Toast show={notice !== null} onClose={() => setNotice(null)}>
+        {notice}
+      </Toast>
     </div>
   );
 }

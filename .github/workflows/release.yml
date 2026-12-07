@@ -1,0 +1,144 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Só build + smoke: nenhum push, tag ou release.'
+        type: boolean
+        default: false
+
+# contents:write  -> `gh release create` cria a tag
+# packages:write  -> push no GHCR
+# pull-requests:read -> `--generate-notes` lê os PRs mesclados
+permissions:
+  contents: write
+  packages: write
+  pull-requests: read
+  actions: read
+
+# O bump de patch não é idempotente: duas corridas concorrentes leem a mesma
+# lista de tags e calculam a mesma versão. false serializa (a 2ª vê a tag da 1ª).
+# true mataria entre o push da imagem e o release, deixando imagem sem tag.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Minúsculo: GHCR rejeita maiúsculas no namespace do repositório de imagem.
+  IMAGE: ghcr.io/prefeitura-de-boituva/agenda-reuniao
+
+jobs:
+  release:
+    name: Build image + publish release
+    runs-on: ubuntu-latest # linux/amd64 = alvo real (caixa da LAN)
+    timeout-minutes: 30
+
+    steps:
+      - name: Resolve mode
+        id: mode
+        shell: bash
+        run: |
+          # Publicar só na main. Dispatch a partir de outra ref vira ensaio.
+          if [ "$GITHUB_REF" != "refs/heads/main" ] || [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "dry=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Modo ensaio: nada será publicado."
+          else
+            echo "dry=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # histórico + tags; `--short` igual ao do operador
+
+      - name: Compute next patch version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest="$(git tag -l 'v*' --sort=-v:refname \
+                    | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)"
+          if [ -z "$latest" ]; then
+            version="v0.1.0"
+          else
+            IFS=. read -r maj min pat <<< "${latest#v}"
+            version="v${maj}.${min}.$((pat + 1))"
+          fi
+          # Colisão: corrida anterior empurrou a imagem e morreu antes do release.
+          while git rev-parse -q --verify "refs/tags/${version}^{commit}" >/dev/null; do
+            IFS=. read -r maj min pat <<< "${version#v}"
+            version="v${maj}.${min}.$((pat + 1))"
+          done
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "previous=${latest}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "==> ${latest:-<nenhuma tag>} -> ${version} @ $(git rev-parse --short HEAD)"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GHCR
+        if: steps.mode.outputs.dry != 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }} # sem PAT, sem criar secrets
+
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ steps.mode.outputs.dry != 'true' }}
+          load: ${{ steps.mode.outputs.dry == 'true' }} # smoke lê da daemon no ensaio
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:${{ steps.version.outputs.short_sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha,scope=release
+          cache-to: type=gha,scope=release,mode=max
+          provenance: false
+
+      - name: Smoke test /api/health (não bloqueia)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          img="${IMAGE}:${{ steps.version.outputs.version }}"
+          [ "${{ steps.mode.outputs.dry }}" = "true" ] || docker pull "$img"
+          docker rm -f smoke-agenda >/dev/null 2>&1 || true
+          # Sem DATABASE_URL de propósito: prova que o container sobe e que a
+          # rota não toca o banco (src/app/api/health/route.ts:20,28-30).
+          docker run -d --name smoke-agenda -p 127.0.0.1:3111:3000 "$img" >/dev/null
+          ok=""
+          for _ in $(seq 1 20); do
+            curl -fsS --max-time 5 http://127.0.0.1:3111/api/health | grep -q '"status":"ok"' && { ok=1; break; }
+            sleep 2
+          done
+          docker logs --tail 40 smoke-agenda 2>&1 || true
+          docker rm -f smoke-agenda >/dev/null 2>&1 || true
+          [ -n "$ok" ] || { echo "::error::/api/health não respondeu"; exit 1; }
+          echo "Env da imagem (não deve listar DATABASE_URL):"
+          docker inspect "$img" --format '{{json .Config.Env}}'
+
+      - name: Publish GitHub Release + tag
+        if: steps.mode.outputs.dry != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PREV: ${{ steps.version.outputs.previous }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(release create "$VERSION"
+                  --target "$GITHUB_SHA" # tag no merge commit desta corrida
+                  --title "$VERSION"
+                  --generate-notes)
+          [ -n "$PREV" ] && args+=(--notes-start-tag "$PREV")
+          gh "${args[@]}"
+          gh release view "$VERSION" --json tagName,targetCommitUrl,url

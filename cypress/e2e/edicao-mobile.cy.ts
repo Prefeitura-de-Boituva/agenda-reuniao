@@ -3,13 +3,9 @@
 /**
  * Edição de agendamento pela grade mobile.
  *
- * A grade é renderizada em duas cópias (a mobile, `md:hidden`, e a desktop). O
- * lápis de editar só existia na desktop, então no celular o slot ocupado abria
- * apenas o cancelamento e não havia como corrigir um nome ou horário.
- *
- * Não falsificamos o relógio: a reserva é semeada no próximo dia útil, sempre
- * futuro para a API, e os dias do acordeão mobile (que nascem recolhidos) são
- * abertos antes do clique.
+ * Na visão mobile (< md), a grade exibe a faixa horizontal de dias (Day Strip)
+ * respeitando `?date=` da URL. Tocar no bloco ocupado abre o Bottom Sheet de
+ * detalhes da reserva, com ações claras de Editar e Cancelar.
  */
 
 const SALA = "Sala Verde";
@@ -36,14 +32,6 @@ function proximaDataUtilISO(): string {
 }
 
 const data = proximaDataUtilISO();
-
-function abrirDiasMobile() {
-  // Só a cópia mobile tem botões "Expandir horários", então não há ambiguidade
-  // com a grade desktop oculta neste viewport.
-  cy.get('[aria-label^="Expandir horários"]').each(($dia) => {
-    cy.wrap($dia).click();
-  });
-}
 
 function limparDia() {
   return cy
@@ -85,21 +73,21 @@ describe("Edição de agendamento no celular", () => {
 
   afterEach(limparDia);
 
-  it("oferece editar o slot ocupado e grava a edição na API", () => {
+  it("abre o Sheet de detalhes ao tocar no bloco ocupado e grava a edição na API", () => {
     cy.viewport(390, 844);
     cy.intercept("PUT", "/api/agendamentos/*").as("editar");
 
     cy.visit(`/grade?date=${data}&room=${ROOM_ID}`);
     cy.get("section[aria-label='Grade de horários por dia']").should("be.visible");
-    // A primeira visita no `next dev` pode chegar antes de os handlers serem
-    // anexados; sem isso o clique no expansor é perdido.
-    cy.wait(1000);
 
-    abrirDiasMobile();
-
-    cy.get(`[aria-label^="Editar agendamento de ${NOME}"]`)
-      .should("have.length", 1)
+    // O Day Strip já abre diretamente no dia de `?date=`; rola o painel encapsulado até o horário das 15:30.
+    cy.get(`[aria-label^="Ver agendamento de ${NOME}"]`)
+      .scrollIntoView()
+      .should("be.visible")
       .click();
+
+    cy.get("[role='dialog']").should("contain.text", "Detalhes da Reserva");
+    cy.get(`[aria-label^="Editar agendamento de ${NOME}"]`).click();
 
     cy.get("[role='dialog']").should("contain.text", "Editar Agendamento");
     cy.get("[role='dialog']")
@@ -116,13 +104,12 @@ describe("Edição de agendamento no celular", () => {
     cy.wait("@editar").its("response.statusCode").should("eq", 200);
     cy.get(`[aria-label^="Ver agendamento de ${NOME_EDITADO}"]`).should("exist");
 
-    // A edição tem que sobreviver ao reload: gravou no banco, não só no estado
-    // local da página.
+    // A edição sobrevive ao reload: gravou no banco.
     cy.reload();
     cy.get("section[aria-label='Grade de horários por dia']").should("be.visible");
-    cy.wait(1000);
-    abrirDiasMobile();
-    cy.get(`[aria-label^="Ver agendamento de ${NOME_EDITADO}"]`).should("exist");
+    cy.get(`[aria-label^="Ver agendamento de ${NOME_EDITADO}"]`)
+      .scrollIntoView()
+      .should("be.visible");
   });
 });
 

@@ -24,7 +24,15 @@ ENV TZ=America/Sao_Paulo
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN npm run build
+# `next build` importa os route handlers, que avaliam src/prisma/db.ts no module
+# scope e lançam sem DATABASE_URL. A URL abaixo é fictícia e suficiente:
+# validatePostgresUrl exige só non-empty + new URL() parseável + esquema
+# postgres://|postgresql://; o connect é eager com rejeição engolida e o pool do
+# `pg` é lazy. 127.0.0.1 dentro do container recusa na hora, sem DNS e sem
+# alcançar banco real. ARG (não ENV) e inline no RUN: o valor não permanece na
+# imagem de runtime.
+ARG DATABASE_URL=postgresql://build@127.0.0.1:5432/build
+RUN DATABASE_URL="$DATABASE_URL" npm run build
 
 # ---------- runtime ----------
 FROM node:24-alpine AS runtime

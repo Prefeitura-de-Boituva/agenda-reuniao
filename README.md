@@ -52,11 +52,12 @@ do Neon — `DATABASE_URL` é obrigatória, sem ela a aplicação não sobe.
 ```bash
 npm install
 cp .env.example .env    # preencha DATABASE_URL (com -pooler) e DIRECT_URL (sem)
-npm run dev             # http://localhost:3000
+npm run dev             # http://localhost:3000 (ou APP_PORT do .env)
 ```
 
 O `next dev` só lê o `.env` ao subir: depois de criar ou editar o arquivo,
-reinicie o servidor.
+reinicie o servidor. A porta vem de `APP_PORT` (padrão 3000); um `--port`/
+`-p` passado na linha de comando continua tendo prioridade.
 
 ## Banco de dados
 
@@ -83,12 +84,13 @@ dos testes.
 | Comando            | O que roda                          | Precisa de                             |
 | ------------------ | ----------------------------------- | -------------------------------------- |
 | `npm run test:run` | testes unitários (vitest)           | nada                                   |
-| `npm run test:e2e` | specs em `cypress/e2e/` contra a UI | `npm run dev` na 3000 e `DATABASE_URL` |
+| `npm run test:e2e` | specs em `cypress/e2e/` contra a UI | `npm run dev` na porta de `APP_PORT` e `DATABASE_URL` |
 
 Os specs de e2e gravam e limpam reservas no banco configurado, por isso dependem
-do `DATABASE_URL` do `.env`. Se a 3000 já estiver ocupada por outra cópia do
-projeto, o `next dev` sobe em outra porta e o Cypress continua testando a 3000:
-confirme antes a quem pertence o processo da porta.
+do `DATABASE_URL` do `.env`. O Cypress usa a mesma `APP_PORT` do `npm run dev`;
+se a porta já estiver ocupada por outra cópia do projeto, o `next dev` sobe em
+outra porta e o Cypress continua testando na porta configurada: confirme antes
+a quem pertence o processo da porta.
 
 ## Variáveis de ambiente
 
@@ -97,6 +99,7 @@ confirme antes a quem pertence o processo da porta.
 | `DATABASE_URL`    | conexão da aplicação (Neon, string pooled)    |
 | `DIRECT_URL`      | conexão da CLI do Prisma, para migrations     |
 | `CRON_SECRET`     | protege `/api/internal/retencao-agendamentos` |
+| `APP_PORT`        | porta em que a aplicação sobe (npm e Docker)  |
 
 Os `.env*` locais estão no `.gitignore`. Nunca commite credenciais.
 
@@ -106,7 +109,8 @@ O app roda na Vercel (região `iad1`, perto do Neon em `us-east-1`) e usa um
 projeto Neon separado do de desenvolvimento. As migrations não rodam no build:
 aplique-as da sua máquina (`npm run db:migrate`) antes do deploy e confirme com
 `npm run db:verify`. Para rodar a imagem local, o
-`docker-compose.prod.yml` sobe a aplicação na porta 3001.
+`docker-compose.prod.yml` sobe a aplicação na porta `APP_PORT` (padrão 3001) — o
+processo escuta nessa mesma porta dentro do container.
 
 ## Scripts
 

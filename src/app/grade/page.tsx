@@ -4,7 +4,7 @@
    `isLoading` no próprio corpo, antes do `fetch`, e o tint da sala precisa tocar o
    `<body>` depois da montagem; nenhum dos dois pode virar derivação de render. */
 
-import { useEffect, useMemo, useState, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ScheduleGrid } from "@/components/schedule";
 import { fetchBookings } from "@/lib/bookings";
@@ -39,26 +39,41 @@ function GradeContent() {
 
   const selectedRoomId = salaDaUrl(searchParams?.get("room") ?? null);
   const highlightedDate = dataDaUrl(searchParams?.get("date") ?? null);
+  const openCreateFromQuery = searchParams?.get("novo") === "1";
   /** Dia que ancora a semana mostrada: o da URL, ou hoje quando a URL não informa. */
   const anchorDate = highlightedDate ?? toISODate(new Date());
   const weekStart = useMemo(() => getWeekStart(parseDate(anchorDate)), [anchorDate]);
 
   const [fetched, setFetched] = useState<Record<string, Record<string, Booking[]>>>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [hasError, setHasError] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
 
   /**
    * Sala e semana vivem na URL: `router.replace` escreve `?room=`/`?date=` sem
    * empilhar entradas no histórico e sem recarregar a página. Com o endereço como
    * única fonte, recarregar, compartilhar o link e voltar para a grade reabrem a
-   * grade que estava na tela — o `localStorage` de navegação era uma segunda fonte
-   * que perdia a disputa para a URL justamente no reload.
+   * grade que estava na tela.
    */
-  const abrir = (date: string, roomId: string) => {
-    const params = new URLSearchParams(searchParams?.toString());
-    params.set("date", date);
-    params.set("room", roomId);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  };
+  const abrir = useCallback(
+    (date: string, roomId: string) => {
+      const params = new URLSearchParams(searchParams?.toString());
+      params.set("date", date);
+      params.set("room", roomId);
+      params.delete("novo");
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [pathname, router, searchParams]
+  );
+
+  // Limpa `?novo=1` da URL depois de consumido para não reabrir o modal no reload.
+  const clearNovoParam = useCallback(() => {
+    if (!searchParams?.has("novo")) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("novo");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
 
   // Light background tint per room, aplicado ao body
   useEffect(() => {
@@ -68,6 +83,7 @@ function GradeContent() {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    setHasError(false);
     const dates = getWeekDates(weekStart).map(toISODate);
     fetchBookings(selectedRoomId, dates)
       .then((result) => {
@@ -78,10 +94,7 @@ function GradeContent() {
         }));
       })
       .catch(() => {
-        // `fetchBookings` lança quando a API falha. A grade mantém aqui o
-        // comportamento anterior (semana vazia, sem aviso): quem sinaliza a falha
-        // ao usuário é a tela inicial, onde os blocos de número dariam a entender
-        // que o dia está livre.
+        if (!cancelled) setHasError(true);
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -89,7 +102,7 @@ function GradeContent() {
     return () => {
       cancelled = true;
     };
-  }, [selectedRoomId, weekStart]);
+  }, [selectedRoomId, weekStart, reloadToken]);
 
   const bookings = useMemo(() => {
     const roomFetched = fetched[selectedRoomId] ?? {};
@@ -102,6 +115,7 @@ function GradeContent() {
   }, [fetched, selectedRoomId]);
 
   const handleSelectRoom = (roomId: string) => abrir(anchorDate, roomId);
+  const handleSelectDate = (date: string) => abrir(date, selectedRoomId);
   /**
    * Trocar de semana desloca o próprio dia âncora, e não só o início da semana:
    * assim o `?date=` continua sendo um dia da semana exibida e o reload reabre nela.
@@ -138,12 +152,15 @@ function GradeContent() {
     });
 
   return (
-    <div className="min-h-screen w-full">
+    <div className="flex min-h-0 w-full flex-1 flex-col md:block">
       <ScheduleGrid
         bookings={bookings}
         isLoading={isLoading}
+        hasError={hasError}
+        onRetry={() => setReloadToken((n) => n + 1)}
         selectedRoomId={selectedRoomId}
         onSelectRoom={handleSelectRoom}
+        onSelectDate={handleSelectDate}
         weekStart={weekStart}
         onNavigateWeek={handleNavigateWeek}
         onGoToCurrentWeek={handleGoToCurrentWeek}
@@ -151,6 +168,8 @@ function GradeContent() {
         onUpdateBooking={mergeBooking}
         onDeleteBooking={handleDeleteBooking}
         highlightedDate={highlightedDate}
+        autoOpenCreate={openCreateFromQuery}
+        onConsumeAutoOpenCreate={clearNovoParam}
       />
     </div>
   );
